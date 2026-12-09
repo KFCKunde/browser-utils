@@ -1,3 +1,4 @@
 releases/** -text
 *.zip binary
 *.png binary
+*.bat text eol=crlf

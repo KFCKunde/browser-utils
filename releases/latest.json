@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.2.0",
-  "file": "releases/Browser-Utils-3.2.0.zip",
-  "sha256": "dd492c0c2589803e614d58c20d2a2447150a5795cf1693be53efca9d3177be49",
-  "size": 80457,
+  "version": "3.2.1",
+  "file": "releases/Browser-Utils-3.2.1.zip",
+  "sha256": "1679418e67ad3396e55b0de972f8f09019dbff536e89554e16d9624b663cbe9c",
+  "size": 84211,
   "date": "2026-12-09",
-  "notes": "- Updates direkt in der Erweiterung: Tools › Updates (automatisch oder per Klick). Nur signierte Pakete werden installiert.\n- Twitch Bot-Check: Verdachtsstufe 0–100 für Livestreams mit Begründung, Zuschauerkurve, Konten-Analyse und Verlauf.\n- Bilder herunterladen: Thumbnail, Profilbild und Banner in Originalgröße (YouTube, Twitch, TikTok)."
+  "notes": "- Neues Setup mit einem Doppelklick: Browser auswählen, alles wird geprüft und eingerichtet."
 }

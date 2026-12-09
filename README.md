@@ -2,6 +2,14 @@
 
 Eine Erweiterung, vier Bereiche – alles im dunklen Menü über das Icon.
 
+## ⬇ Installieren in 1 Minute (Brave, Chrome oder Edge)
+1. **[Browser-Utils-Setup.zip herunterladen](https://github.com/KFCKunde/browser-utils/raw/main/Browser-Utils-Setup.zip)**, öffnen und **`Browser-Utils-Setup.bat`** doppelklicken.
+   Falls Windows warnt: „Weitere Informationen“ → „Trotzdem ausführen“.
+2. Browser auswählen – das Setup holt die neueste Version, prüft die Signatur, richtet alles ein und öffnet die Erweiterungsseite.
+3. Im Browser: **Entwicklermodus** an → **Entpackte Erweiterung laden** → **Strg+V** → **Ordner auswählen** → Browser neu starten.
+
+Danach kommen alle Updates automatisch.
+
 ## 🔊 Audio
 - **Volume Booster:** Lautstärke pro Tab von 0 % bis **1000 %** (Regler + Schnellwahl). Die Stufe steht als Zahl auf dem Icon.
   Wo die Seite es nicht direkt erlaubt (z. B. DRM), wird automatisch der Tab-Ton abgegriffen – Vollbild dann ggf. mit **F11**.
@@ -32,7 +40,7 @@ Eine Erweiterung, vier Bereiche – alles im dunklen Menü über das Icon.
 Download, Live-Aufnahme und OCR brauchen das kleine Hilfsprogramm (yt-dlp + ffmpeg + Windows-OCR).
 Volume Booster, Geschwindigkeit, Bild-in-Bild, Stummschalten, Bilder und Bot-Check funktionieren auch ohne.
 
-## Installation
+## Installation von Hand (ohne Setup)
 0. Neueste ZIP aus dem Ordner [`releases`](https://github.com/KFCKunde/browser-utils/tree/main/releases) herunterladen und an einen festen Ort entpacken.
 1. **`install.bat`** doppelklicken.
 2. `brave://extensions` bzw. `chrome://extensions` → **Entwicklermodus** an → **Entpackte Erweiterung laden** → Ordner `extension`.

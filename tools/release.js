@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const KEY_FILE = path.join(os.homedir(), '.browser-utils-signing', 'release-key.pem');
 const OUT_DIR = path.join(ROOT, 'releases');
 
-const ROOT_FILES = ['install.ps1', 'install.bat', 'uninstall.ps1', 'uninstall.bat', 'ANLEITUNG.txt', 'README.md'];
+const ROOT_FILES = ['Browser-Utils-Setup.bat', 'install.ps1', 'install.bat', 'uninstall.ps1', 'uninstall.bat', 'ANLEITUNG.txt', 'README.md'];
 const HOST_FILES = ['host.js', 'ocr.ps1', 'updater.js'];
 
 function fail(msg) { console.error('\n✗ ' + msg + '\n'); process.exit(1); }
@@ -99,6 +99,12 @@ if (!crypto.verify(null, json, crypto.createPublicKey(pub), sig)) fail('Signatur
 
 fs.writeFileSync(latestFile, json);
 fs.writeFileSync(latestFile + '.sig', sig.toString('base64') + '\n');
+
+// Setup zum Herunterladen (feste Adresse, holt sich selbst immer die neueste Version)
+const setupZip = path.join(ROOT, 'Browser-Utils-Setup.zip');
+fs.rmSync(setupZip, { force: true });
+execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+  `Compress-Archive -LiteralPath '${path.join(ROOT, 'Browser-Utils-Setup.bat').replace(/'/g, "''")}' -DestinationPath '${setupZip.replace(/'/g, "''")}'`], { stdio: 'inherit' });
 
 // Nur die letzten 3 Pakete behalten
 const old = fs.readdirSync(OUT_DIR).filter(f => /^Browser-Utils-[\d.]+\.zip$/.test(f))

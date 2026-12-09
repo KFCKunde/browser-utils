@@ -3,6 +3,7 @@
 # Ausfuehren:  Rechtsklick > "Mit PowerShell ausfuehren"  oder
 #              powershell -ExecutionPolicy Bypass -File .\install.ps1
 
+param([switch]$FromSetup)
 $ErrorActionPreference = 'Stop'
 $HostName    = 'com.videodl.host'
 $ExtensionId = 'bldjmdnijihgmnjecejfekokmabhfonc'   # fest durch "key" in extension\manifest.json
@@ -102,6 +103,7 @@ foreach ($r in $regRoots) {
     Write-Host "Registriert: $k"
 }
 
+if ($FromSetup) { return }
 Step 'Fertig!'
 Write-Host @"
 Naechste Schritte:
