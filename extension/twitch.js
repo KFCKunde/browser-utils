@@ -15,6 +15,47 @@
   let live = false;
   let ws = null, wsTimer = null;
   let report = null;
+  let known = {}, hop = {};          // Kontext für die Auswertung
+  const ctx = () => ({ known, hop });
+  const HOP_WINDOW = 6 * 3600e3;
+
+  async function loadMemory(ch) {
+    const k = 'bot:seen:' + ch;
+    const d = await chrome.storage.local.get([k, 'bot:global']);
+    const seen = d[k] || {};
+    known = {};
+    for (const [sid, list] of Object.entries(seen)) if (!S || sid !== S.streamId) for (const l of list) known[l] = 1;
+    hop = {};
+    const now = Date.now();
+    for (const [l, list] of Object.entries(d['bot:global'] || {})) {
+      const others = list.filter(([c, t]) => c !== ch && now - t < HOP_WINDOW).map(([c]) => c);
+      if (others.length) hop[l] = [...new Set(others)];
+    }
+  }
+
+  async function saveMemory() {
+    if (!S || !channel) return;
+    const now = Date.now();
+    const active = Object.entries(S.users).sort((a, b) => b[1].n - a[1].n);
+    const k = 'bot:seen:' + channel;
+    const d = await chrome.storage.local.get([k, 'bot:global']);
+    // Stammchatter: die aktivsten 3000 Konten der letzten 10 Streams
+    const seen = d[k] || {};
+    seen[S.streamId] = active.slice(0, 3000).map(([l]) => l);
+    const ids = Object.keys(seen);
+    if (ids.length > 10) for (const id of ids.slice(0, ids.length - 10)) delete seen[id];
+    // Kanal-Hopper: wer war in den letzten 6 h in welchen Kanälen aktiv
+    const g = d['bot:global'] || {};
+    for (const [l, u] of active) {
+      if (now - u.last > HOP_WINDOW) continue;
+      const list = (g[l] || []).filter(([c, t]) => c !== channel && now - t < HOP_WINDOW);
+      list.push([channel, u.last]);
+      g[l] = list;
+    }
+    for (const [l, list] of Object.entries(g)) { const keep = list.filter(([, t]) => now - t < HOP_WINDOW); if (keep.length) g[l] = keep; else delete g[l]; }
+    try { await chrome.storage.local.set({ [k]: seen, 'bot:global': g }); } catch (e) { /* Speicher voll */ }
+    await loadMemory(channel);
+  }
   let pollTimer = null, ageTimer = null, saveTimer = null;
   let panelOpen = false, panelTab = 'overview';
 
@@ -62,6 +103,7 @@
     const key = 'bot:' + ch;
     const stored = (await chrome.storage.local.get(key))[key] || {};
     history = stored.history || [];
+    await loadMemory(ch);
     const prev = stored.current;
     await poll(prev);
     pollTimer = setInterval(() => poll(), 20000);
@@ -103,6 +145,7 @@
       }
       live = true;
       openChat();
+      loadMemory(channel); // ohne den laufenden Stream als "früher" zu zählen
     }
     S.followers = info.followers ? info.followers.totalCount : S.followers;
     S.title = info.stream.title || S.title;
@@ -151,7 +194,8 @@
       entries.sort((a, b) => a[1].last - b[1].last);
       for (const [l] of entries.slice(0, entries.length - 5000)) delete S.users[l];
     }
-    const r = report || BUBot.analyze(S);
+    saveMemory();
+    const r = report || BUBot.analyze(S, Date.now(), ctx());
     const summary = {
       id: S.streamId, start: S.streamStart, game: S.game, title: S.title,
       avg: Math.round(r.stats.avg), peak: r.stats.peak, minutes: Math.round(r.stats.chatMinutes),
@@ -260,7 +304,7 @@
     const now = Date.now();
     if (!force && !panelOpen && now - lastAnalyze < 15000 && report) return render();
     lastAnalyze = now;
-    report = BUBot.analyze(S, now);
+    report = BUBot.analyze(S, now, ctx());
     render();
   }
   setInterval(() => { if (panelOpen && S) update(true); }, 5000);
@@ -339,6 +383,8 @@
     .btn { flex: 1; background: #202027; border: 1px solid #2a2a32; color: #f4f4f6; border-radius: 9px; padding: 8px; font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
     .btn:hover { background: #2a2a32; }
     .note { color: #6b6b76; font-size: 11.5px; }
+    .stack { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: #202027; }
+    .stack i { display: block; height: 100%; }
     .acc-tools { display: flex; flex-direction: column; gap: 8px; position: sticky; top: -12px; background: #0f0f12; padding: 2px 0 8px; z-index: 1; }
     .search { width: 100%; background: #18181d; border: 1px solid #2a2a32; border-radius: 9px; color: #f4f4f6; padding: 8px 10px; font: 13px "Segoe UI", system-ui, sans-serif; outline: none; }
     .search:focus { border-color: #7676f5; }
@@ -490,6 +536,15 @@
             : 'Ob einzelne Chatter folgen, zeigt Twitch nur Moderatoren – das kann keine Erweiterung öffentlich abfragen.'}</span></div>
           <div class="r"><span class="p" style="background:#202027">★</span><span>Kanal hat <b>${fmtN(S.followers)}</b> Follower · ${st.followerRatio != null ? fmtPct(st.followerRatio) + ' davon schauen gerade' : ''}</span></div>
         </div>`;
+      if (st.dist) {
+        const D = st.dist, n = Math.max(1, D.real + D.unclear + D.bot);
+        body += `<div class="card"><h3>Echt oder Bot? (${fmtN(n)} Konten einzeln bewertet)</h3>
+          <div class="stack"><i style="width:${D.real / n * 100}%;background:#34d399"></i><i style="width:${D.unclear / n * 100}%;background:#fbbf24"></i><i style="width:${D.bot / n * 100}%;background:#f87171"></i></div>
+          <div class="legend"><span><i style="background:#34d399"></i>wirkt echt ${fmtN(D.real)} (${fmtPct(D.real / n)})</span><span><i style="background:#fbbf24"></i>unklar ${fmtN(D.unclear)}</span><span><i style="background:#f87171"></i>wirkt wie Bot ${fmtN(D.bot)} (${fmtPct(D.bot / n)})</span></div>
+          <div class="legend"><span>Stammchatter: <b>${fmtN(st.regulars)}</b></span><span>Kanal-Hopper: <b>${fmtN(st.hoppers)}</b></span><span>Selbe Stunde erstellt: <b>${fmtN(st.sameHour || 0)}</b></span></div>
+        </div>`;
+      }
+      body += `<div class="card chart"><h3>Erstellungsmonate der Konten</h3>${creationSvg(st.creation)}</div>`;
       body += `<div class="card bars"><h3>Alter der Chatter-Konten</h3>${ageBars()}</div>`;
       body += `<div class="card"><h3>Verdächtigste Konten (${fmtN(st.suspiciousAccounts)})</h3>`;
       if (!r.suspicious.length) body += `<div class="note">Keine auffälligen Konten gefunden.</div>`;
@@ -523,7 +578,7 @@
           if (mean > 200 && sd / mean < 0.03) body += `<div class="note" style="color:#fbbf24;margin-top:8px">Auffällig: Ø-Zuschauer in allen Streams fast identisch (±${fmtPct(sd / mean)}).</div>`;
         }
       }
-      body += `</div><div class="btns"><button class="btn" data-act="csv">Als CSV speichern</button><button class="btn" data-act="reset">Daten löschen</button></div>
+      body += `</div><div class="btns"><button class="btn" data-act="csv">Kurve als CSV</button><button class="btn" data-act="json">Alles als JSON</button><button class="btn" data-act="reset">Daten löschen</button></div>
         <div class="note">Daten werden nur gesammelt, solange der Stream in einem Tab offen ist, und bleiben lokal in deinem Browser.</div>`;
     }
     panelEl.innerHTML = `<div class="head"><span style="color:${col};display:flex">${SHIELD}</span><b>Bot-Check</b><span class="ch">${esc(channel)}${S.game ? ' · ' + esc(S.game) : ''}</span>
@@ -547,7 +602,10 @@
     ['empty', 'Leere Konten', u => u.av != null && u.dp && !u.bio && !u.fo],
     ['subs', 'Abonnenten', u => u.sub],
     ['first', 'Erst-Chatter', u => u.first],
-    ['streamers', 'Streamer', u => u.pa]
+    ['streamers', 'Streamer', u => u.pa],
+    ['regular', 'Stammchatter', (u, a, l) => known[l]],
+    ['hopper', 'Kanal-Hopper', (u, a, l) => (hop[l] || []).length >= 2],
+    ['spike', 'Spitzen-Monat', (u, a) => a.reasons.some(r => /Spitzen-Monat|derselben Stunde/.test(r.t))]
   ];
 
   function accountRows() {
@@ -560,7 +618,7 @@
   function accountsToolbar() {
     const rows = accountRows();
     const chips = FILTERS.map(([k, label, fn]) => {
-      const n = rows.filter(x => fn(x.u, x.a)).length;
+      const n = rows.filter(x => fn(x.u, x.a, x.l)).length;
       return `<button class="chip" data-filter="${k}" aria-pressed="${accFilter === k}">${label} <i>${fmtN(n)}</i></button>`;
     }).join('');
     return `<div class="acc-tools">
@@ -580,11 +638,11 @@
     const rows = accountRows();
     for (const [k, , fn] of FILTERS) {
       const c = panelEl.querySelector(`.chip[data-filter="${k}"] i`);
-      if (c) c.textContent = fmtN(rows.filter(x => fn(x.u, x.a)).length);
+      if (c) c.textContent = fmtN(rows.filter(x => fn(x.u, x.a, x.l)).length);
     }
     const fn = (FILTERS.find(x => x[0] === accFilter) || FILTERS[0])[2];
     const q = accQuery.trim().toLowerCase();
-    let shown = rows.filter(x => fn(x.u, x.a) && (!q || x.l.includes(q) || (x.u.dn || '').toLowerCase().includes(q)));
+    let shown = rows.filter(x => fn(x.u, x.a, x.l) && (!q || x.l.includes(q) || (x.u.dn || '').toLowerCase().includes(q)));
     const by = {
       score: (a, b) => b.a.score - a.a.score || b.u.n - a.u.n,
       age: (a, b) => (b.u.c || 0) - (a.u.c || 0),
@@ -630,7 +688,10 @@
       ['Abo', u.sub ? (u.sm ? `${u.sm} Monate` : 'ja') + (u.fd ? ' · Founder' : '') : 'nein'],
       ['Nachrichten', `${fmtN(u.n)} · zuerst ${u.seen ? clock(u.seen) : '–'}, zuletzt ${clock(u.last)}`],
       ['Namensfarbe', u.col ? `<span style="color:${esc(u.col)}">■</span> ${esc(u.col)}` : 'Standard'],
-      ['Profilbild', u.av != null ? (u.dp ? 'Standard' : 'eigenes') : '…']
+      ['Profilbild', u.av != null ? (u.dp ? 'Standard' : 'eigenes') : '…'],
+      ['Im Chat', u.seen ? `${Math.max(1, Math.round((u.last - u.seen) / MIN))} min (seit ${clock(u.seen)})` : '–'],
+      ['Stammchatter', known[l] ? 'ja – schon in früheren Streams' : 'nein'],
+      ['Auch aktiv in', (hop[l] || []).length ? hop[l].map(c => esc(c)).join(', ') : '–']
     ];
     const badges = [u.mod && 'Moderator', u.vip && 'VIP', u.prime && 'Prime', u.turbo && 'Turbo', u.bits && 'Bits', u.gift && 'Abo-Geschenke', u.ret && 'Wiederkehrend', u.first && 'Erst-Chatter'].filter(Boolean);
     const reasons = [...a.reasons].sort((x, y) => y.pts - x.pts);
@@ -707,6 +768,29 @@
     return out + '</svg>';
   }
 
+  function creationSvg(c) {
+    if (!c) return '<div class="note">Erscheint ab 30 Konten mit bekanntem Alter.</div>';
+    const W = 380, H = 110, P = { l: 22, r: 4, t: 8, b: 16 };
+    const ms = c.months, max = Math.max(c.limit, ...ms.map(x => x[1]));
+    const bw = (W - P.l - P.r) / ms.length;
+    const Y = v => P.t + (1 - v / max) * (H - P.t - P.b);
+    let out = `<svg viewBox="0 0 ${W} ${H}">`;
+    ms.forEach(([m, n], i) => {
+      if (!n) return;
+      const spike = n >= c.limit;
+      out += `<rect x="${(P.l + i * bw).toFixed(1)}" y="${Y(n).toFixed(1)}" width="${Math.max(1, bw - 0.6).toFixed(1)}" height="${(H - P.b - Y(n)).toFixed(1)}" fill="${spike ? '#f87171' : '#7676f5'}"><title>${m % 12 + 1}/${Math.floor(m / 12)}: ${n} Konten</title></rect>`;
+    });
+    out += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(c.limit).toFixed(1)}" y2="${Y(c.limit).toFixed(1)}" stroke="#f87171" stroke-dasharray="3 3" opacity=".6"/>`;
+    out += `<line x1="${P.l}" x2="${W - P.r}" y1="${Y(c.base).toFixed(1)}" y2="${Y(c.base).toFixed(1)}" stroke="#a1a1ab" stroke-dasharray="2 3" opacity=".5"/>`;
+    out += `<text x="${P.l - 3}" y="${Y(max) + 7}" fill="#6b6b76" font-size="9" text-anchor="end">${max}</text>`;
+    ms.forEach(([m], i) => { if (m % 12 === 0 && Math.floor(m / 12) % 2 === 0) out += `<text x="${(P.l + i * bw).toFixed(1)}" y="${H - 3}" fill="#6b6b76" font-size="9">${Math.floor(m / 12)}</text>`; });
+    out += '</svg>';
+    const txt = c.share >= 0.1
+      ? `<div class="note" style="color:#f87171;margin-top:6px">Spitzen-Monate über der roten Linie: geschätzt <b>${fmtN(c.est)}</b> Bot-Konten (${fmtPct(c.share)}).</div>`
+      : `<div class="note" style="margin-top:6px">Keine auffälligen Spitzen (unter 10 % gilt als normal). Graue Linie = typischer Monat, rote = Spitzen-Grenze.</div>`;
+    return out + txt;
+  }
+
   function ageBars() {
     const now = Date.now();
     const B = [['< 7 Tage', 7, 1], ['< 30 Tage', 30, 1], ['< 6 Monate', 182, 0], ['< 1 Jahr', 365, 0], ['< 3 Jahre', 1095, 0], ['älter', Infinity, 0]];
@@ -736,6 +820,14 @@
     const act = t.dataset.act;
     if (act === 'close') togglePanel(false);
     if (act === 'csv') exportCsv();
+    if (act === 'json') {
+      const a = document.createElement('a');
+      const data = { channel, exported: new Date().toISOString(), report: { score: report.score, label: report.label, reasons: report.reasons, stats: report.stats }, session: S, history };
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+      a.download = `botcheck-${channel}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }
     if (act === 'acccsv') exportAccountsCsv();
     if (act === 'reset' && confirm(`Alle gespeicherten Bot-Check-Daten für ${channel} löschen?`)) {
       chrome.storage.local.remove('bot:' + channel);

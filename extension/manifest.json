@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Browser Utils",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Volume Booster bis 1000 %, Geschwindigkeit, Bild-in-Bild, Tabs stummschalten, Text aus Bildern, Twitch Bot-Check und Video Downloader mit Livestream-Aufnahme.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt2ufsy0c91JkiOgWxOqyIaw699fiv864+XAGnUwoyJv4CzAw5GvaKpy2dBnATmDu0wJPgL+b7zKWK83v6rfiPWtGvZ2ppIdCOmeDItycrX0ZJxgFipVG3pDVoFBi2wLLws1GJbooLH9o74elE6iz3iuQQKW0aABVnUOV44vOZ8eXLzvo0qeACI51GfHDbjtKmtZoq3BvYgVEOwKBowphtviIbV4LT4D9cdWq/VSJOIKMcFr6z6x+SfnHmyXvMIF6CXyJC9MzTn/TWPMflmZdbubiX4xTAx4GOFg8HL2E2oi/cuMR5uG+ToDq7NcLVt32+czTpD0s7WFjX25EVoJ6NQIDAQAB",
   "permissions": [

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.4.0
+- Bot-Check erkennt Bot-Wellen: Diagramm der Erstellungsmonate mit Spitzen-Erkennung und geschätzter Zahl an Bot-Konten.
+- Neu: Konten, die in derselben Stunde erstellt wurden, nie bearbeitete Profile und zufällig wirkende Namen.
+- Stammchatter (schon in früheren Streams) und Kanal-Hopper (gleichzeitig in anderen Kanälen) werden erkannt.
+- Verteilung echt / unklar / Bot, Verweildauer pro Konto, Export als JSON.
+
 ## 3.3.0
 - Bot-Check: neuer Tab „Konten“ – jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern (Verdächtig, Neu, Leere Konten, Abonnenten …) und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten, Begründung).
 - Bot-Check: neuer Tab „Statistik“ mit Abonnenten-, Prime-, Standardbild- und Follower-Anteilen; erkennt, wenn alle Chatter dem Kanal folgen müssen.

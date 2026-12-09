@@ -40,8 +40,10 @@
 
   function isBotName(login) { return KNOWN_BOTS.has(login) || /bot$/.test(login) && login.length > 6 && /(stream|chat|song|mod|bot)bot$|_bot$/.test(login); }
 
-  function analyze(s, now) {
+  // ctx: { known: {login:1} aus früheren Streams, hop: {login:[andere Kanäle]} }
+  function analyze(s, now, ctx) {
     now = now || Date.now();
+    ctx = ctx || {};
     const reasons = [], good = [], flagged = new Map();
     const flag = (login, why) => { const l = flagged.get(login) || []; if (!l.includes(why)) l.push(why); flagged.set(login, l); };
 
@@ -217,6 +219,51 @@
       else if (r > 0.12) reasons.push({ id: 'followers', pts: 5, text: `Viele Zuschauer im Verhältnis zu den Followern (${pct(r)})` });
     }
 
+    /* ---------- 9. Erstellungsmonate: Spitzen wie bei Bot-Wellen ---------- */
+    if (aged.length >= 30) {
+      const ym = t => { const d = new Date(t); return d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+      const counts = new Map();
+      for (const [, u] of aged) counts.set(ym(u.c), (counts.get(ym(u.c)) || 0) + 1);
+      const first = Math.min(...counts.keys()), last = ym(now);
+      const months = [];
+      for (let m = first; m <= last; m++) months.push([m, counts.get(m) || 0]);
+      // Grundlinie: typischer Monatswert (75. Perzentil aller Monate seit dem ersten Konto)
+      const sorted = months.map(x => x[1]).sort((a, b) => a - b);
+      const base = Math.max(1, sorted[Math.floor(sorted.length * 0.75)]);
+      const limit = Math.max(4, Math.ceil(base * 3), Math.ceil(aged.length * 0.03));
+      const spikes = months.filter(([, n]) => n >= limit).map(([m]) => m);
+      const est = months.filter(([, n]) => n >= limit).reduce((a, [, n]) => a + (n - base), 0);
+      stats.creation = { months, base, limit, spikes, est, share: est / aged.length };
+      if (spikes.length) {
+        const spikeSet = new Set(spikes);
+        for (const [l, u] of aged) if (spikeSet.has(ym(u.c))) flag(l, 'Spitzen-Monat');
+      }
+      // Wie bei anderen Tools: unter 10 % gilt als normales Rauschen
+      if (stats.creation.share >= 0.1) {
+        const fmtYm = m => `${String(m % 12 + 1).padStart(2, '0')}/${Math.floor(m / 12)}`;
+        reasons.push({ id: 'spike', pts: Math.round(10 + 15 * clamp((stats.creation.share - 0.1) / 0.3, 0, 1)),
+          text: `Ungewöhnlich viele Konten in ${spikes.slice(0, 3).map(fmtYm).join(', ')}${spikes.length > 3 ? ' …' : ''} erstellt – geschätzt ${fmtN(est)} Bot-Konten (${pct(stats.creation.share)})` });
+      } else if (aged.length >= 30) good.push('Erstellungsdaten der Konten gleichmäßig verteilt');
+
+      // Mehrere Konten in derselben Stunde erstellt – praktisch nie Zufall
+      const byHour = new Map();
+      for (const [l, u] of aged) { const h = Math.floor(u.c / 3600e3); (byHour.get(h) || byHour.set(h, []).get(h)).push(l); }
+      const need = aged.length > 1500 ? 4 : 3;
+      let hourAccs = 0;
+      for (const ls of byHour.values()) if (ls.length >= need) { hourAccs += ls.length; ls.forEach(l => flag(l, 'Selbe Stunde erstellt')); }
+      stats.sameHour = hourAccs;
+      if (hourAccs) reasons.push({ id: 'hour', pts: Math.min(20, 8 + hourAccs), text: `${hourAccs} Chatter-Konten wurden jeweils in derselben Stunde erstellt` });
+    }
+
+    /* ---------- 10. Stammchatter & Kanal-Hopper ---------- */
+    const known = ctx.known || {}, hop = ctx.hop || {};
+    stats.regulars = people.filter(([l]) => known[l]).length;
+    if (people.length >= 15 && Object.keys(known).length >= 30) {
+      const share = stats.regulars / people.length;
+      if (share >= 0.3) good.push(`${pct(share)} der Chatter kennt der Bot-Check schon aus früheren Streams`);
+    }
+    stats.hoppers = people.filter(([l]) => (hop[l] || []).length >= 2).length;
+
     /* ---------- 8. Profile der Chatter ---------- */
     const loaded = people.filter(([, u]) => u.av != null);
     const P = stats.profile = {
@@ -240,29 +287,39 @@
     if (people.length >= 15 && P.subs / people.length >= 0.2) good.push(`${pct(P.subs / people.length)} der Chatter sind Abonnenten`);
 
     // Mehrere Chatbot-Merkmale gleichzeitig verstärken sich
-    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty'].includes(r.id)).length;
+    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty', 'spike', 'hour'].includes(r.id)).length;
     if (chatSignals >= 2) reasons.push({ id: 'combo', pts: chatSignals >= 3 ? 15 : 8, text: 'Mehrere Chatbot-Merkmale treten gemeinsam auf' });
 
     // Gesamtwert + Zuverlässigkeit
     reasons.sort((a, b) => b.pts - a.pts);
-    const score = clamp(reasons.reduce((a, r) => a + r.pts, 0), 0, 100);
+    let score = clamp(reasons.reduce((a, r) => a + r.pts, 0), 0, 100);
     const confidence = clamp(0.6 * clamp(chatMinutes / 20, 0, 1) + 0.25 * clamp(aged.length / 25, 0, 1) + 0.15 * clamp(samples.length / 30, 0, 1), 0, 1);
-    const level = score >= 70 ? 3 : score >= 45 ? 2 : score >= 20 ? 1 : 0;
+    let level;
     const LEVELS = ['Unauffällig', 'Leicht auffällig', 'Verdächtig', 'Stark verdächtig'];
 
     // Bewertung jedes einzelnen Kontos
     const accounts = {};
-    for (const [login, u] of people) accounts[login] = scoreAccount(login, u, flagged.get(login), now);
+    for (const [login, u] of people) accounts[login] = scoreAccount(login, u, flagged.get(login), now, { known: known[login], hop: hop[login] });
     stats.suspiciousAccounts = Object.values(accounts).filter(a => a.score >= 50).length;
+    const vals = Object.values(accounts);
+    stats.dist = { real: vals.filter(a => a.score < 25).length, unclear: vals.filter(a => a.score >= 25 && a.score < 60).length, bot: vals.filter(a => a.score >= 60).length };
+    if (vals.length >= 20) {
+      const bs = stats.dist.bot / vals.length;
+      if (bs >= 0.15) reasons.push({ id: 'botshare', pts: Math.round(10 + 15 * clamp((bs - 0.15) / 0.35, 0, 1)), text: `${pct(bs)} der Chat-Konten wirken einzeln betrachtet wie Bots` });
+      score = clamp(reasons.reduce((a, r) => a + r.pts, 0), 0, 100);
+    }
     const suspicious = Object.entries(accounts).filter(([, a]) => a.score >= 50)
       .map(([login, a]) => ({ login, score: a.score, why: a.reasons.filter(r => r.pts > 0).sort((x, y) => y.pts - x.pts).map(r => r.t), c: users[login].c, n: users[login].n }))
       .sort((a, b) => b.score - a.score).slice(0, 60);
 
+    reasons.sort((a, b) => b.pts - a.pts);
+    level = score >= 70 ? 3 : score >= 45 ? 2 : score >= 20 ? 1 : 0;
     return { score, level, label: LEVELS[level], confidence, reasons, good, stats, suspicious, accounts };
   }
 
   // Bot-Wert eines einzelnen Kontos (0 = wirkt echt, 100 = sehr wahrscheinlich Bot)
-  function scoreAccount(login, u, flags, now) {
+  function scoreAccount(login, u, flags, now, extra) {
+    extra = extra || {};
     const r = [];
     const add = (pts, t) => r.push({ pts, t });
     if (u.c) {
@@ -286,8 +343,14 @@
       if (f === 'Kopierte Nachricht') add(15, 'Schickt dieselbe Nachricht wie andere stille Konten');
       if (f === 'Floskel als erste Nachricht') add(15, 'Erste Nachricht ist eine typische Bot-Floskel');
       if (f === 'Schreibt im Takt') add(20, 'Schreibt in exakt gleichen Abständen');
+      if (f === 'Selbe Stunde erstellt') add(25, 'In derselben Stunde wie andere Chatter erstellt');
+      if (f === 'Spitzen-Monat') add(10, 'In einem auffälligen Spitzen-Monat erstellt');
     }
     if (/^[a-z]+_?[a-z]*\d{4,}$/.test(login)) add(6, 'Name nach Schema Wort + Zahlen');
+    else if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(login) || (login.replace(/\D/g, '').length / login.length) > 0.4) add(6, 'Zufällig wirkender Name');
+    if (u.c && u.up && Math.abs(u.up - u.c) < 864e5 && now - u.c > 7 * DAY) add(8, 'Profil seit der Erstellung nie bearbeitet');
+    if (extra.known) add(-15, 'Stammchatter (schon in früheren Streams)');
+    if (extra.hop && extra.hop.length >= 2) add(u.first || u.dp ? 15 : 6, `Gleichzeitig in ${extra.hop.length} anderen Kanälen aktiv`);
     if (u.n && u.col === '') add(3, 'Nie eine Namensfarbe gewählt');
     if (u.sm >= 2) add(-Math.min(30, 10 + u.sm), `Abonnent seit ${u.sm} Monaten`);
     else if (u.sub) add(-10, 'Abonnent');

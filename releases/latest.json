@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.3.0",
-  "file": "releases/Browser-Utils-3.3.0.zip",
-  "sha256": "b9e5fe47604579e700f7d32a23d3ee46968c6b47746c93b9792640ed879fd8bf",
-  "size": 90004,
+  "version": "3.4.0",
+  "file": "releases/Browser-Utils-3.4.0.zip",
+  "sha256": "429758eb27f9bea92d31faec8d1f6846d4abd3df806796dcc25118ec42efd975",
+  "size": 93219,
   "date": "2026-12-09",
-  "notes": "- Bot-Check: neuer Tab „Konten“ – jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern (Verdächtig, Neu, Leere Konten, Abonnenten …) und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten, Begründung).\n- Bot-Check: neuer Tab „Statistik“ mit Abonnenten-, Prime-, Standardbild- und Follower-Anteilen; erkennt, wenn alle Chatter dem Kanal folgen müssen.\n- Bot-Check-Fenster liegt jetzt über allem (auch über dem Chat) und lässt sich überall hinziehen.\n- Konten als CSV exportieren."
+  "notes": "- Bot-Check erkennt Bot-Wellen: Diagramm der Erstellungsmonate mit Spitzen-Erkennung und geschätzter Zahl an Bot-Konten.\n- Neu: Konten, die in derselben Stunde erstellt wurden, nie bearbeitete Profile und zufällig wirkende Namen.\n- Stammchatter (schon in früheren Streams) und Kanal-Hopper (gleichzeitig in anderen Kanälen) werden erkannt.\n- Verteilung echt / unklar / Bot, Verweildauer pro Konto, Export als JSON."
 }
