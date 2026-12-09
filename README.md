@@ -34,6 +34,8 @@ Danach kommen alle Updates automatisch.
   - Zuschauerkurve mit Raids und unerklärten Sprüngen, unnatürlich flache Kurven
   - Alter der Chatter-Konten, viele am selben Tag erstellte Konten, kopierte Nachrichten, Floskeln, Nachrichten im Takt
   - Verhältnis Zuschauer zu Followern, Verlauf früherer Streams, CSV-Export
+  - **Konten:** jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten)
+  - **Statistik:** Anteil Abonnenten, Prime, Standard-Profilbilder, leere Konten; zeigt, ob alle Chatter folgen müssen
   Der Chat wird anonym mitgelesen (kein Login nötig), alle Daten bleiben lokal im Browser. Ergebnis ist ein Verdacht, kein Beweis.
 - **Einstellungen:** Download-Leiste an/aus, Leiste auf allen Seiten, Tastenkürzel an/aus, Bot-Check an/aus.
 

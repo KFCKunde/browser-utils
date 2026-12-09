@@ -31,7 +31,7 @@
   }
 
   const INFO_Q = `query($l:String!){user(login:$l){id displayName followers{totalCount} stream{id viewersCount createdAt title game{name}}}}`;
-  const AGES_Q = `query($l:[String!]){users(logins:$l){login createdAt}}`;
+  const AGES_Q = `query($l:[String!]){users(logins:$l){login displayName createdAt updatedAt description profileImageURL(width:50) followers{totalCount} roles{isPartner isAffiliate} lastBroadcast{startedAt} videos{totalCount}}}`;
 
   function channelFromPath() {
     const m = location.pathname.match(/^\/([a-zA-Z0-9_]{3,25})\/?$/);
@@ -123,7 +123,18 @@
     try {
       const d = await gql(AGES_Q, { l: todo });
       for (const x of (d && d.users) || []) {
-        if (x && S.users[x.login]) S.users[x.login].c = Date.parse(x.createdAt);
+        const u = x && S.users[x.login];
+        if (!u) continue;
+        u.c = Date.parse(x.createdAt);
+        u.dn = x.displayName !== x.login ? x.displayName : undefined;
+        u.up = Date.parse(x.updatedAt) || undefined;
+        u.bio = (x.description || '').slice(0, 160);
+        u.av = x.profileImageURL || '';
+        u.dp = /user-default-pictures/.test(u.av) ? 1 : 0;
+        u.fo = x.followers ? x.followers.totalCount : 0;
+        u.pa = x.roles && x.roles.isPartner ? 'p' : x.roles && x.roles.isAffiliate ? 'a' : '';
+        u.lb = x.lastBroadcast && x.lastBroadcast.startedAt ? Date.parse(x.lastBroadcast.startedAt) : 0;
+        u.vd = x.videos ? x.videos.totalCount : 0;
       }
       for (const l of todo) if (S.users[l] && S.users[l].c == null) S.users[l].gone = 1; // gesperrt/gelöscht
     } catch (e) {
@@ -195,7 +206,7 @@
       const badges = tags.badges || '';
       let u = S.users[login];
       if (!u) {
-        u = S.users[login] = { n: 0, last: 0, ts: [] };
+        u = S.users[login] = { n: 0, last: 0, ts: [], seen: now, msgs: [] };
         if (tags['first-msg'] === '1') { u.first = 1; u.fx = BUBot.normalizeText(text).slice(0, 80); }
       }
       u.n++; u.last = now; u.ts.push(now); if (u.ts.length > 12) u.ts.shift();
@@ -203,6 +214,17 @@
       if (/broadcaster\//.test(badges)) u.bc = 1;
       if (/vip\//.test(badges)) u.vip = 1;
       if (tags.subscriber === '1') u.sub = 1;
+      const months = (tags['badge-info'] || '').match(/(?:subscriber|founder)\/(\d+)/);
+      if (months) u.sm = Math.max(u.sm || 0, parseInt(months[1], 10));
+      if (/founder\//.test(badges)) u.fd = 1;
+      if (/premium\//.test(badges)) u.prime = 1;
+      if (/turbo\//.test(badges)) u.turbo = 1;
+      if (/(^|,)bits\//.test(badges)) u.bits = 1;
+      if (/sub-gift/.test(badges)) u.gift = 1;
+      if (tags['returning-chatter'] === '1') u.ret = 1;
+      u.col = tags.color || '';
+      if (!u.msgs) u.msgs = [];
+      u.msgs.push(text.slice(0, 200)); if (u.msgs.length > 5) u.msgs.shift();
       S.messages++;
       const x = BUBot.normalizeText(text);
       if (x.split(' ').length >= 3 && !text.startsWith('!')) {
@@ -270,7 +292,7 @@
     .pill:hover { background: #202027; }
     .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
     .pill.float { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2147483646; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
-    .panel { position: fixed; top: 64px; right: max(12px, min(360px, calc(100vw - 402px))); width: 390px; max-height: calc(100vh - 84px); display: flex; flex-direction: column;
+    .panel { position: fixed; top: 64px; right: max(12px, min(360px, calc(100vw - 432px))); width: 420px; max-height: calc(100vh - 84px); display: flex; flex-direction: column;
       background: #0f0f12; color: #f4f4f6; border: 1px solid #2a2a32; border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
       font: 13px/1.4 "Segoe UI", system-ui, sans-serif; z-index: 2147483647; overflow: hidden; }
     .head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; cursor: move; user-select: none; border-bottom: 1px solid #2a2a32; }
@@ -317,21 +339,63 @@
     .btn { flex: 1; background: #202027; border: 1px solid #2a2a32; color: #f4f4f6; border-radius: 9px; padding: 8px; font: 600 12px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
     .btn:hover { background: #2a2a32; }
     .note { color: #6b6b76; font-size: 11.5px; }
+    .acc-tools { display: flex; flex-direction: column; gap: 8px; position: sticky; top: -12px; background: #0f0f12; padding: 2px 0 8px; z-index: 1; }
+    .search { width: 100%; background: #18181d; border: 1px solid #2a2a32; border-radius: 9px; color: #f4f4f6; padding: 8px 10px; font: 13px "Segoe UI", system-ui, sans-serif; outline: none; }
+    .search:focus { border-color: #7676f5; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chip { background: #18181d; border: 1px solid #2a2a32; color: #a1a1ab; border-radius: 999px; padding: 4px 9px; font: 600 11.5px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+    .chip i { font-style: normal; color: #6b6b76; margin-left: 2px; }
+    .chip[aria-pressed="true"] { background: rgba(118,118,245,.16); border-color: #7676f5; color: #9a9aff; }
+    .sortrow { display: flex; align-items: center; gap: 8px; color: #6b6b76; font-size: 11.5px; }
+    .sort { background: #18181d; border: 1px solid #2a2a32; color: #f4f4f6; border-radius: 7px; padding: 3px 6px; font: 12px "Segoe UI", system-ui, sans-serif; }
+    .acc-count { flex: 1; text-align: right; }
+    .mini { background: #202027; border: 1px solid #2a2a32; color: #a1a1ab; border-radius: 7px; padding: 3px 8px; font: 600 11px "Segoe UI", system-ui, sans-serif; cursor: pointer; }
+    .arow { display: flex; align-items: center; gap: 9px; padding: 7px 6px; border-radius: 9px; cursor: pointer; }
+    .arow:hover, .arow.open { background: #18181d; }
+    .av { width: 28px; height: 28px; border-radius: 50%; background: #202027; flex: none; object-fit: cover; }
+    .who { flex: 1; min-width: 0; }
+    .who b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .who small { display: block; color: #6b6b76; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .icons { display: flex; gap: 3px; flex: none; }
+    .ic { font: 700 9.5px "Segoe UI", system-ui, sans-serif; border-radius: 4px; padding: 2px 4px; background: #202027; color: #a1a1ab; }
+    .ic.mod { color: #34d399; } .ic.vip { color: #f472b6; } .ic.pa { color: #9a9aff; } .ic.sub { color: #c084fc; } .ic.pr { color: #60a5fa; } .ic.fi { color: #fbbf24; }
+    .sc { flex: none; min-width: 32px; text-align: center; font-weight: 700; font-size: 12px; border-radius: 6px; padding: 2px 0; }
+    .adet { background: #18181d; border: 1px solid #2a2a32; border-radius: 10px; padding: 10px 12px; margin: 2px 0 8px; }
+    .dgrid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 12px; }
+    .dgrid span { color: #6b6b76; } .dgrid b { font-weight: 600; }
+    .dtags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+    .adet > .note { margin-top: 8px; }
+    .dbio { margin-top: 8px; color: #a1a1ab; font-size: 12px; font-style: italic; }
+    .msg { font-size: 12px; background: #0f0f12; border-radius: 7px; padding: 5px 8px; margin: 3px 0; word-break: break-word; }
+    a.btn.link { display: block; text-align: center; text-decoration: none; margin-top: 10px; }
     .empty { color: #a1a1ab; text-align: center; padding: 18px 6px; }
   `;
 
-  let host = null, root = null, pillEl = null, panelEl = null, panelPos = null;
+  let host = null, pillEl = null, panelHost = null, panelEl = null, panelPos = null;
 
   function ensureHost() {
-    if (host && host.isConnected) return;
-    host = document.createElement('bu-botcheck');
-    root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `<style>${CSS}</style><div class="pill" role="button" tabindex="0"></div><div class="panel" hidden></div>`;
-    pillEl = root.querySelector('.pill');
-    panelEl = root.querySelector('.panel');
-    pillEl.addEventListener('click', e => { e.stopPropagation(); togglePanel(); });
-    panelEl.addEventListener('click', onPanelClick);
-    makeDraggable();
+    if (!host) {
+      host = document.createElement('bu-botcheck');
+      const root = host.attachShadow({ mode: 'open' });
+      root.innerHTML = `<style>${CSS}</style><div class="pill" role="button" tabindex="0"></div>`;
+      pillEl = root.querySelector('.pill');
+      pillEl.addEventListener('click', e => { e.stopPropagation(); togglePanel(); });
+    }
+    // Das Fenster hängt direkt am Dokument – so liegt es über Chat, Player und allem anderen
+    if (!panelHost) {
+      panelHost = document.createElement('bu-botcheck-panel');
+      panelHost.style.cssText = 'position:fixed;inset:0 auto auto 0;width:0;height:0;z-index:2147483647;';
+      const root = panelHost.attachShadow({ mode: 'open' });
+      root.innerHTML = `<style>${CSS}</style><div class="panel" hidden></div>`;
+      panelEl = root.querySelector('.panel');
+      panelEl.addEventListener('click', onPanelClick);
+      panelEl.addEventListener('input', onPanelInput);
+      panelEl.addEventListener('change', onPanelInput);
+      // Tasten nicht an Twitch weitergeben (sonst greifen Twitch-Kürzel beim Tippen in der Suche)
+      for (const ev of ['keydown', 'keyup', 'keypress']) panelEl.addEventListener(ev, e => e.stopPropagation());
+      makeDraggable();
+    }
+    if (!panelHost.isConnected) document.documentElement.appendChild(panelHost);
   }
 
   // Pill neben die Zuschauerzahl setzen (Twitch baut die Seite oft neu – deshalb laufend prüfen)
@@ -355,7 +419,7 @@
 
   function render() {
     const show = settings.botcheck && channel && live && S;
-    if (!show) { if (host) host.remove(); return; }
+    if (!show) { if (host) host.remove(); if (panelHost) panelHost.remove(); return; }
     placeHost();
     const r = report;
     const col = r ? COLORS[r.level] : '#6b6b76';
@@ -372,7 +436,10 @@
     const C = 2 * Math.PI * 31;
     const scroll = panelEl.querySelector('.body') ? panelEl.querySelector('.body').scrollTop : 0;
     let body = '';
-    if (panelTab === 'overview') {
+    if (panelTab === 'accounts') {
+      if (renderedTab === 'accounts' && panelEl.querySelector('.acc-list')) { renderAccountList(); return; }
+      body = accountsToolbar() + '<div class="acc-list"></div>';
+    } else if (panelTab === 'overview') {
       const collecting = r.confidence < 0.35;
       body += `<div class="card score">
           <div class="ring"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" stroke="#2a2a32" stroke-width="7" fill="none"/>
@@ -399,26 +466,43 @@
       for (const g of r.good) body += `<div class="r ok"><span class="p">✓</span><span>${esc(g)}</span></div>`;
       body += `</div><div class="note">Hinweis: Das ist eine Einschätzung anhand öffentlicher Daten, kein Beweis. Lurker, eingebettete Streams oder Startseiten-Platzierung können die Werte verfälschen.</div>`;
     } else if (panelTab === 'chat') {
+      const P = st.profile || {};
+      const tot = Math.max(1, st.chatters), ld = Math.max(1, P.loaded || 0);
       body += `<div class="grid">
-          <div class="k"><b>${fmtN(st.chatters)}</b><small>Chatter gesamt</small></div>
+          <div class="k"><b>${fmtN(st.chatters)}</b><small>Chatter (angemeldet)</small></div>
+          <div class="k"><b>${fmtPct((P.subs || 0) / tot)}</b><small>Abonnenten</small></div>
           <div class="k"><b>${fmtN(st.firstChatters)}</b><small>Erst-Chatter</small></div>
-          <div class="k"><b>${fmtN(S.bans)}</b><small>Bans/Timeouts</small></div>
+          <div class="k"><b>${fmtN(P.returning)}</b><small>Wiederkehrend</small></div>
+          <div class="k"><b>${fmtN(P.prime)}</b><small>mit Prime</small></div>
+          <div class="k"><b>${fmtN((P.mods || 0) + (P.vips || 0))}</b><small>Mods &amp; VIPs</small></div>
           <div class="k"><b>${fmtPct(st.young30)}</b><small>Konten &lt; 30 T</small></div>
-          <div class="k"><b>${fmtN(S.followers)}</b><small>Follower</small></div>
-          <div class="k"><b>${st.chatMinutes > 1 ? fmtN(st.messages / st.chatMinutes) : '–'}</b><small>Nachr./min</small></div>
+          <div class="k"><b>${fmtPct((P.defaultPic || 0) / ld)}</b><small>Standard-Bild</small></div>
+          <div class="k"><b>${fmtPct((P.zeroFollowers || 0) / ld)}</b><small>0 Follower</small></div>
+          <div class="k"><b>${fmtPct((P.empty || 0) / ld)}</b><small>leere Konten</small></div>
+          <div class="k"><b>${fmtN(P.streamers)}</b><small>Streamer</small></div>
+          <div class="k"><b>${fmtN(S.bans)}</b><small>Bans/Timeouts</small></div>
+        </div>`;
+      const fo = S.room.followersOnly;
+      body += `<div class="card"><h3>Angemeldet &amp; Follower</h3>
+          <div class="r"><span class="p" style="background:#202027">👤</span><span><b>${fmtN(st.chatters)}</b> Zuschauer sind sicher angemeldet (sie haben gechattet). Wie viele der übrigen ${fmtN(Math.max(0, st.viewers - st.chatters))} Zuschauer angemeldet sind, verrät Twitch nicht öffentlich.</span></div>
+          <div class="r"><span class="p" style="background:#202027">♥</span><span>${fo >= 0
+            ? `<b>Alle Chatter folgen dem Kanal</b> – der Chat ist nur für Follower${fo ? ` (seit mind. ${fo >= 1440 ? Math.round(fo / 1440) + ' Tag(en)' : fo + ' min'})` : ''}.`
+            : 'Ob einzelne Chatter folgen, zeigt Twitch nur Moderatoren – das kann keine Erweiterung öffentlich abfragen.'}</span></div>
+          <div class="r"><span class="p" style="background:#202027">★</span><span>Kanal hat <b>${fmtN(S.followers)}</b> Follower · ${st.followerRatio != null ? fmtPct(st.followerRatio) + ' davon schauen gerade' : ''}</span></div>
         </div>`;
       body += `<div class="card bars"><h3>Alter der Chatter-Konten</h3>${ageBars()}</div>`;
-      body += `<div class="card"><h3>Auffällige Konten (${r.suspicious.length})</h3>`;
+      body += `<div class="card"><h3>Verdächtigste Konten (${fmtN(st.suspiciousAccounts)})</h3>`;
       if (!r.suspicious.length) body += `<div class="note">Keine auffälligen Konten gefunden.</div>`;
-      for (const a of r.suspicious) {
-        body += `<div class="acc"><a href="https://www.twitch.tv/${esc(a.login)}" target="_blank" rel="noopener">${esc(a.login)}</a>
-          <span class="tag">${esc(a.why[0])}${a.why.length > 1 ? ' +' + (a.why.length - 1) : ''}</span><span class="age">${ageText(a.c)}</span></div>`;
+      for (const a of r.suspicious.slice(0, 12)) {
+        body += `<div class="acc"><a href="#" data-open="${esc(a.login)}">${esc(a.login)}</a>
+          <span class="tag">${esc(a.why[0] || '')}${a.why.length > 1 ? ' +' + (a.why.length - 1) : ''}</span><span class="age" style="color:${scoreColor(a.score)}">${a.score}</span></div>`;
       }
+      if (r.suspicious.length > 12) body += `<div class="note" style="margin-top:6px">Alle im Tab „Konten“ → Filter „Verdächtig“.</div>`;
       body += `</div>`;
       const room = [];
       if (S.room.subsOnly) room.push('nur Abonnenten');
       if (S.room.emoteOnly) room.push('nur Emotes');
-      if (S.room.followersOnly >= 0) room.push(S.room.followersOnly ? `Follower ≥ ${S.room.followersOnly} min` : 'nur Follower');
+      if (fo >= 0) room.push(fo ? `Follower ≥ ${fo} min` : 'nur Follower');
       if (S.room.slow) room.push(`Slow-Mode ${S.room.slow}s`);
       if (room.length) body += `<div class="note">Chat-Modus: ${esc(room.join(' · '))}</div>`;
     } else {
@@ -444,11 +528,142 @@
     }
     panelEl.innerHTML = `<div class="head"><span style="color:${col};display:flex">${SHIELD}</span><b>Bot-Check</b><span class="ch">${esc(channel)}${S.game ? ' · ' + esc(S.game) : ''}</span>
         <button class="x" data-act="close" title="Schließen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="tabs">${[['overview', 'Übersicht'], ['chat', 'Chat & Konten'], ['history', 'Verlauf']].map(([k, l]) =>
+      <div class="tabs">${[['overview', 'Übersicht'], ['accounts', 'Konten'], ['chat', 'Statistik'], ['history', 'Verlauf']].map(([k, l]) =>
         `<button data-tab="${k}" aria-selected="${panelTab === k}">${l}</button>`).join('')}</div>
       <div class="body">${body}</div>`;
     panelEl.querySelector('.body').scrollTop = scroll;
+    renderedTab = panelTab;
+    if (panelTab === 'accounts') renderAccountList();
     if (panelPos) Object.assign(panelEl.style, { left: panelPos.x + 'px', top: panelPos.y + 'px', right: 'auto' });
+  }
+
+  /* ---------- Konten-Tab ---------- */
+  let renderedTab = null, accFilter = 'all', accSort = 'score', accQuery = '', accOpen = null;
+  const scoreColor = sc => sc >= 70 ? COLORS[3] : sc >= 50 ? COLORS[2] : sc >= 25 ? COLORS[1] : COLORS[0];
+  const FILTERS = [
+    ['all', 'Alle', () => true],
+    ['sus', 'Verdächtig', (u, a) => a.score >= 50],
+    ['young', 'Neu < 30 T', u => u.c && Date.now() - u.c < 30 * DAY],
+    ['empty', 'Leere Konten', u => u.av != null && u.dp && !u.bio && !u.fo],
+    ['subs', 'Abonnenten', u => u.sub],
+    ['first', 'Erst-Chatter', u => u.first],
+    ['streamers', 'Streamer', u => u.pa]
+  ];
+
+  function accountRows() {
+    const acc = report.accounts || {};
+    return Object.entries(S.users)
+      .filter(([l, u]) => acc[l])
+      .map(([l, u]) => ({ l, u, a: acc[l] }));
+  }
+
+  function accountsToolbar() {
+    const rows = accountRows();
+    const chips = FILTERS.map(([k, label, fn]) => {
+      const n = rows.filter(x => fn(x.u, x.a)).length;
+      return `<button class="chip" data-filter="${k}" aria-pressed="${accFilter === k}">${label} <i>${fmtN(n)}</i></button>`;
+    }).join('');
+    return `<div class="acc-tools">
+        <input class="search" type="search" placeholder="Konto suchen…" value="${esc(accQuery)}" spellcheck="false">
+        <div class="chips">${chips}</div>
+        <div class="sortrow"><span>Sortieren</span>
+          <select class="sort">${[['score', 'Bot-Wert'], ['age', 'Neueste Konten'], ['msgs', 'Nachrichten'], ['fo', 'Follower'], ['recent', 'Zuletzt aktiv'], ['name', 'Name']]
+            .map(([v, t]) => `<option value="${v}"${accSort === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+          <span class="acc-count"></span><button class="mini" data-act="acccsv" title="Konten als CSV speichern">CSV</button></div>
+      </div>`;
+  }
+
+  function renderAccountList() {
+    const list = panelEl.querySelector('.acc-list');
+    if (!list) return;
+    // Zähler in den Filter-Chips aktualisieren
+    const rows = accountRows();
+    for (const [k, , fn] of FILTERS) {
+      const c = panelEl.querySelector(`.chip[data-filter="${k}"] i`);
+      if (c) c.textContent = fmtN(rows.filter(x => fn(x.u, x.a)).length);
+    }
+    const fn = (FILTERS.find(x => x[0] === accFilter) || FILTERS[0])[2];
+    const q = accQuery.trim().toLowerCase();
+    let shown = rows.filter(x => fn(x.u, x.a) && (!q || x.l.includes(q) || (x.u.dn || '').toLowerCase().includes(q)));
+    const by = {
+      score: (a, b) => b.a.score - a.a.score || b.u.n - a.u.n,
+      age: (a, b) => (b.u.c || 0) - (a.u.c || 0),
+      msgs: (a, b) => b.u.n - a.u.n,
+      fo: (a, b) => (b.u.fo || 0) - (a.u.fo || 0),
+      recent: (a, b) => b.u.last - a.u.last,
+      name: (a, b) => a.l.localeCompare(b.l)
+    }[accSort];
+    shown.sort(by);
+    panelEl.querySelector('.acc-count').textContent = `${fmtN(shown.length)} Konten`;
+    const MAX = 200;
+    let html = '';
+    for (const { l, u, a } of shown.slice(0, MAX)) {
+      const icons = [];
+      if (u.mod) icons.push('<span class="ic mod" title="Moderator">MOD</span>');
+      if (u.vip) icons.push('<span class="ic vip" title="VIP">VIP</span>');
+      if (u.pa === 'p') icons.push('<span class="ic pa" title="Partner">✔</span>');
+      if (u.sub) icons.push(`<span class="ic sub" title="Abonnent${u.sm ? ' seit ' + u.sm + ' Monaten' : ''}">${u.sm ? u.sm + 'M' : 'SUB'}</span>`);
+      if (u.prime) icons.push('<span class="ic pr" title="Prime Gaming">P</span>');
+      if (u.first) icons.push('<span class="ic fi" title="Erste Nachricht in diesem Kanal">NEU</span>');
+      html += `<div class="arow${accOpen === l ? ' open' : ''}" data-acc="${esc(l)}">
+          ${u.av ? `<img class="av" src="${esc(u.av)}" alt="" loading="lazy">` : '<span class="av"></span>'}
+          <div class="who"><b>${esc(u.dn || l)}</b><small>${u.c ? ageText(u.c) + ' alt' : u.gone ? 'gesperrt/gelöscht' : '…'} · ${fmtN(u.n)} Nachr.${u.av != null ? ' · ' + fmtN(u.fo) + ' Follower' : ''}</small></div>
+          <span class="icons">${icons.join('')}</span>
+          <span class="sc" style="color:${scoreColor(a.score)};background:${scoreColor(a.score)}1f">${a.score}</span>
+        </div>`;
+      if (accOpen === l) html += accountDetails(l, u, a);
+    }
+    if (shown.length > MAX) html += `<div class="note" style="text-align:center;padding:8px">… und ${fmtN(shown.length - MAX)} weitere – Suche oder Filter benutzen</div>`;
+    if (!shown.length) html = '<div class="empty">Keine Konten für diesen Filter.</div>';
+    list.innerHTML = html;
+  }
+
+  function accountDetails(l, u, a) {
+    const d = t => t ? new Date(t).toLocaleDateString('de-DE') : '–';
+    const items = [
+      ['Erstellt', u.c ? `${d(u.c)} (${ageText(u.c)})` : '–'],
+      ['Profil geändert', d(u.up)],
+      ['Follower', u.av != null ? fmtN(u.fo) : '…'],
+      ['Status', u.pa === 'p' ? 'Partner' : u.pa === 'a' ? 'Affiliate' : 'Zuschauer'],
+      ['Letzter eigener Stream', u.lb ? d(u.lb) : 'nie'],
+      ['Videos', u.av != null ? fmtN(u.vd) : '…'],
+      ['Abo', u.sub ? (u.sm ? `${u.sm} Monate` : 'ja') + (u.fd ? ' · Founder' : '') : 'nein'],
+      ['Nachrichten', `${fmtN(u.n)} · zuerst ${u.seen ? clock(u.seen) : '–'}, zuletzt ${clock(u.last)}`],
+      ['Namensfarbe', u.col ? `<span style="color:${esc(u.col)}">■</span> ${esc(u.col)}` : 'Standard'],
+      ['Profilbild', u.av != null ? (u.dp ? 'Standard' : 'eigenes') : '…']
+    ];
+    const badges = [u.mod && 'Moderator', u.vip && 'VIP', u.prime && 'Prime', u.turbo && 'Turbo', u.bits && 'Bits', u.gift && 'Abo-Geschenke', u.ret && 'Wiederkehrend', u.first && 'Erst-Chatter'].filter(Boolean);
+    const reasons = [...a.reasons].sort((x, y) => y.pts - x.pts);
+    return `<div class="adet">
+        <div class="dgrid">${items.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>
+        ${badges.length ? `<div class="dtags">${badges.map(b => `<span class="tag">${b}</span>`).join('')}</div>` : ''}
+        ${u.bio ? `<div class="dbio">„${esc(u.bio)}“</div>` : '<div class="note">Keine Bio</div>'}
+        <h3 style="margin-top:10px">Bot-Wert ${a.score} – warum?</h3>
+        ${reasons.length ? reasons.map(x => `<div class="r ${x.pts > 0 ? 'bad' : 'ok'}"><span class="p">${x.pts > 0 ? '+' : ''}${x.pts}</span><span>${esc(x.t)}</span></div>`).join('') : '<div class="note">Keine Auffälligkeiten.</div>'}
+        ${u.msgs && u.msgs.length ? `<h3 style="margin-top:10px">Letzte Nachrichten</h3>${u.msgs.map(m => `<div class="msg">${esc(m)}</div>`).join('')}` : ''}
+        <a class="btn link" href="https://www.twitch.tv/${esc(l)}" target="_blank" rel="noopener">Profil auf Twitch öffnen</a>
+      </div>`;
+  }
+
+  function onPanelInput(e) {
+    if (e.target.classList.contains('search')) { accQuery = e.target.value; renderAccountList(); }
+    if (e.target.classList.contains('sort')) { accSort = e.target.value; renderAccountList(); }
+  }
+
+  function exportAccountsCsv() {
+    const acc = report.accounts || {};
+    const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    const lines = ['Konto;Bot-Wert;Erstellt;Follower;Nachrichten;Abo-Monate;Erst-Chatter;Standard-Bild;Bio;Status;Gründe'];
+    for (const [l, u] of Object.entries(S.users)) {
+      const a = acc[l]; if (!a) continue;
+      lines.push([l, a.score, u.c ? new Date(u.c).toISOString().slice(0, 10) : '', u.fo ?? '', u.n, u.sm || (u.sub ? 1 : 0), u.first ? 'ja' : '', u.dp ? 'ja' : '',
+        q(u.bio || ''), u.pa === 'p' ? 'Partner' : u.pa === 'a' ? 'Affiliate' : '', q(a.reasons.filter(r => r.pts > 0).map(r => r.t).join(', '))].join(';'));
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
+    a.download = `botcheck-konten-${channel}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
 
   function chartSvg() {
@@ -508,12 +723,20 @@
 
   function onPanelClick(e) {
     e.stopPropagation();
+    if (e.target.closest('a.btn.link')) return; // Profil-Link normal öffnen
+    const open = e.target.closest('[data-open]');
+    if (open) { e.preventDefault(); accOpen = open.dataset.open; accFilter = 'all'; accQuery = ''; panelTab = 'accounts'; renderedTab = null; renderPanel(); return; }
+    const chip = e.target.closest('[data-filter]');
+    if (chip) { accFilter = chip.dataset.filter; for (const c of panelEl.querySelectorAll('.chip')) c.setAttribute('aria-pressed', String(c === chip)); renderAccountList(); return; }
+    const row = e.target.closest('[data-acc]');
+    if (row) { accOpen = accOpen === row.dataset.acc ? null : row.dataset.acc; renderAccountList(); return; }
     const t = e.target.closest('[data-tab],[data-act]');
     if (!t) return;
-    if (t.dataset.tab) { panelTab = t.dataset.tab; renderPanel(); panelEl.querySelector('.body').scrollTop = 0; return; }
+    if (t.dataset.tab) { panelTab = t.dataset.tab; renderedTab = null; renderPanel(); panelEl.querySelector('.body').scrollTop = 0; return; }
     const act = t.dataset.act;
     if (act === 'close') togglePanel(false);
     if (act === 'csv') exportCsv();
+    if (act === 'acccsv') exportAccountsCsv();
     if (act === 'reset' && confirm(`Alle gespeicherten Bot-Check-Daten für ${channel} löschen?`)) {
       chrome.storage.local.remove('bot:' + channel);
       history = [];

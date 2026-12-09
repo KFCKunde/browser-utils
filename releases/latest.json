@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.2.1",
-  "file": "releases/Browser-Utils-3.2.1.zip",
-  "sha256": "1679418e67ad3396e55b0de972f8f09019dbff536e89554e16d9624b663cbe9c",
-  "size": 84211,
+  "version": "3.3.0",
+  "file": "releases/Browser-Utils-3.3.0.zip",
+  "sha256": "b9e5fe47604579e700f7d32a23d3ee46968c6b47746c93b9792640ed879fd8bf",
+  "size": 90004,
   "date": "2026-12-09",
-  "notes": "- Neues Setup mit einem Doppelklick: Browser auswählen, alles wird geprüft und eingerichtet."
+  "notes": "- Bot-Check: neuer Tab „Konten“ – jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern (Verdächtig, Neu, Leere Konten, Abonnenten …) und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten, Begründung).\n- Bot-Check: neuer Tab „Statistik“ mit Abonnenten-, Prime-, Standardbild- und Follower-Anteilen; erkennt, wenn alle Chatter dem Kanal folgen müssen.\n- Bot-Check-Fenster liegt jetzt über allem (auch über dem Chat) und lässt sich überall hinziehen.\n- Konten als CSV exportieren."
 }
