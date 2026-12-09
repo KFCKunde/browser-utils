@@ -1,0 +1,23 @@
+# Persönliche / lokale Dateien – kommen NIE ins Repository
+native-host/config.json
+native-host/host.log
+native-host/host.bat
+native-host/com.videodl.host.json
+native-host/bin/
+.backup/
+dist/
+.claude/
+
+# Schlüssel & Geheimnisse
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+
+# Sonstiges
+*.log
+node_modules/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,41 @@
+BROWSER UTILS - Anleitung (Brave / Chrome, Windows)
+===================================================
+Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Twitch Bot-Check
+
+1. ZIP entpacken an einen festen Ort, z. B. nach  Dokumente\Browser Utils
+   (Danach den Ordner NICHT mehr verschieben - sonst install.bat erneut ausfuehren.)
+
+2. Doppelklick auf  install.bat
+   - Laedt yt-dlp und ffmpeg herunter (und Node.js, falls nicht vorhanden).
+   - Falls Windows "Der Computer wurde durch Windows geschuetzt" zeigt:
+     "Weitere Informationen" -> "Trotzdem ausfuehren".
+   - Am Ende steht "Fertig!" -> Fenster schliessen.
+   (Nur fuer Video-Download, Aufnahme und Text aus Bild noetig - der Rest geht auch ohne.)
+
+3. Erweiterung laden:
+   - Brave:  brave://extensions   (Chrome: chrome://extensions) in die Adresszeile
+   - Oben rechts "Entwicklermodus" einschalten
+   - "Entpackte Erweiterung laden" -> den Ordner  extension  auswaehlen
+   - Puzzle-Symbol in der Symbolleiste -> "Browser Utils" anheften
+
+4. Browser KOMPLETT schliessen und neu starten.
+
+Benutzung - Klick aufs Icon, oben 4 Bereiche:
+- Audio:    Volume Booster bis 1000 % (nur dieser Tab) + "Andere Tabs stummschalten"
+- Video:    Geschwindigkeit 0,25x - 4x (auf der Seite: + / -) + Bild-in-Bild (auf der Seite: Alt+P)
+- Download: Format + Qualitaet -> Herunterladen. "Nur Ausschnitt" fuer z. B. 1:20 bis 2:45.
+            Bei Livestreams: "Aufnahme starten" -> spaeter "Stopp & Speichern".
+            Zusaetzlich (abschaltbar) eine Leiste direkt unter dem Video.
+            Dateien landen in:  Downloads\Video Downloader
+            "Bilder": Thumbnail / Profilbild / Banner in Originalgroesse speichern
+            (YouTube, Twitch, TikTok) -> landet in Downloads\Browser Utils
+- Tools:    "Text aus Bild" -> Bereich auf der Seite aufziehen -> Text wird kopiert.
+            "Twitch Bot-Check": auf Twitch-Livestreams neben der Zuschauerzahl das
+            Schild anklicken -> Verdachtsstufe 0-100 mit Begruendung, Kurve, Konten.
+            Braucht ein paar Minuten Zuschauen fuer ein verlaessliches Ergebnis.
+            Einstellungen (Download-Leiste, Tastenkuerzel, Bot-Check).
+
+Probleme?
+- "Hilfsprogramm fehlt": install.bat nochmal ausfuehren, Browser komplett neu starten.
+- YouTube-Fehler: im Downloader unten auf das Pfeil-Kreis-Symbol (yt-dlp aktualisieren).
+- Entfernen: uninstall.bat ausfuehren und Erweiterung im Browser entfernen.

@@ -1,0 +1,61 @@
+# Browser Utils (Brave & Chrome)
+
+Eine Erweiterung, vier Bereiche – alles im dunklen Menü über das Icon.
+
+## 🔊 Audio
+- **Volume Booster:** Lautstärke pro Tab von 0 % bis **1000 %** (Regler + Schnellwahl). Die Stufe steht als Zahl auf dem Icon.
+  Wo die Seite es nicht direkt erlaubt (z. B. DRM), wird automatisch der Tab-Ton abgegriffen – Vollbild dann ggf. mit **F11**.
+- **Andere Tabs stummschalten:** ein Klick, alle anderen Tabs sind still. „Ton an“ macht genau diese wieder laut.
+
+## 🎬 Video
+- **Geschwindigkeit** 0,25× bis 4× für alle Videos im Tab, auf jeder Seite. Auf der Seite: **+** / **−**.
+- **Bild-in-Bild:** Video im schwebenden Fenster – auch auf Seiten, die das sonst verbieten. Auf der Seite: **Alt+P**.
+
+## ⬇ Download
+- MP4, WebM, MP3, M4A in Tief / Mittel / Hoch (360p / 720p / bis 4K bzw. 128 / 192 / 320 kbit/s).
+- **Nur Ausschnitt:** z. B. von 1:20 bis 2:45 (Knopf „jetzt“ übernimmt die aktuelle Videozeit). In der Leiste über ✂.
+- **Livestream-Aufnahme** (Twitch, YouTube live, TikTok live, Kick …): „Aufnehmen“ → läuft mit Zeit + Größe → „■ Stopp & Speichern“.
+- Wahlweise Leiste unter dem Video oder nur über das Menü (Einstellung unter Tools).
+- Gespeichert wird in `Downloads\Video Downloader`.
+
+## 🧰 Tools
+- **Text aus Bild (OCR):** Bereich auf der Seite aufziehen → Text wird erkannt und in die Zwischenablage kopiert.
+  Nutzt die in Windows eingebaute Texterkennung (Deutsch, Englisch, … je nach installierten Sprachen).
+- **Twitch Bot-Check:** Auf Twitch-Livestreams erscheint neben der Zuschauerzahl ein Schild mit einer Verdachtsstufe von 0–100. Ein Klick öffnet die Analyse:
+  - Chat-Beteiligung im Vergleich zu Streams ähnlicher Größe
+  - Zuschauerkurve mit Raids und unerklärten Sprüngen, unnatürlich flache Kurven
+  - Alter der Chatter-Konten, viele am selben Tag erstellte Konten, kopierte Nachrichten, Floskeln, Nachrichten im Takt
+  - Verhältnis Zuschauer zu Followern, Verlauf früherer Streams, CSV-Export
+  Der Chat wird anonym mitgelesen (kein Login nötig), alle Daten bleiben lokal im Browser. Ergebnis ist ein Verdacht, kein Beweis.
+- **Einstellungen:** Download-Leiste an/aus, Leiste auf allen Seiten, Tastenkürzel an/aus, Bot-Check an/aus.
+
+Download, Live-Aufnahme und OCR brauchen das kleine Hilfsprogramm (yt-dlp + ffmpeg + Windows-OCR).
+Volume Booster, Geschwindigkeit, Bild-in-Bild, Stummschalten, Bilder und Bot-Check funktionieren auch ohne.
+
+## Installation
+0. Neueste ZIP aus dem Ordner [`releases`](https://github.com/KFCKunde/browser-utils/tree/main/releases) herunterladen und an einen festen Ort entpacken.
+1. **`install.bat`** doppelklicken.
+2. `brave://extensions` bzw. `chrome://extensions` → **Entwicklermodus** an → **Entpackte Erweiterung laden** → Ordner `extension`.
+3. Browser komplett neu starten.
+
+
+## Updates
+- **Automatisch:** Die Erweiterung schaut alle 6 Stunden auf GitHub nach einer neuen Version und installiert sie, sobald gerade nichts läuft (kein Download, keine Aufnahme, kein Ton). Abschaltbar unter Tools › Updates.
+- **Manuell:** Tools › Updates › **Suchen** bzw. **Aktualisieren**.
+- Offene Seiten nach einem Update einmal mit **F5** neu laden.
+- **Sicherheit:** Jedes Update ist mit einem privaten Schlüssel signiert, der nicht im Internet liegt. Das Hilfsprogramm prüft Signatur und Prüfsumme und lehnt alles andere ab. Eigene Dateien (Einstellungen, yt-dlp, ffmpeg) bleiben unangetastet, die vorige Version wird in `.backup` gesichert.
+
+## Probleme?
+- „Hilfsprogramm fehlt“ → `install.bat` ausführen, Browser neu starten.
+- YouTube-Fehler → im Download-Bereich unten auf ↻ (yt-dlp aktualisieren).
+- Funktion reagiert nicht auf einer Seite → Seite mit F5 neu laden.
+- Log: `native-host\host.log` · Entfernen: `uninstall.bat` + Erweiterung im Browser entfernen.
+
+## Für Entwickler: neue Version veröffentlichen
+1. Version in `extension/manifest.json` erhöhen und einen Abschnitt in `CHANGELOG.md` schreiben.
+2. `node tools/release.js` – baut `releases/Browser-Utils-<version>.zip`, prüft es auf persönliche Daten und signiert es.
+3. `git add -A`, `git commit`, `git push` – fertig, alle Installationen holen sich das Update.
+
+Der Signaturschlüssel liegt nur unter `%USERPROFILE%\.browser-utils-signing` (nie ins Repository!). Ohne ihn können keine Updates mehr veröffentlicht werden – also sichern.
+
+Hinweis: Nur Inhalte herunterladen/aufnehmen, die du privat nutzen darfst – Nutzungsbedingungen der Plattformen beachten.

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Browser Utils</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="top">
+    <div class="logo"><img src="icons/icon32.png" alt=""><span>Browser Utils</span></div>
+    <div class="site" id="site"></div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="audio">
+      <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg><span>Audio</span>
+    </button>
+    <button role="tab" data-tab="video">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></svg><span>Video</span>
+    </button>
+    <button role="tab" data-tab="download">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><span>Download</span>
+    </button>
+    <button role="tab" data-tab="tools">
+      <svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9h8M8 12h8M8 15h5"/></svg><span>Tools</span>
+    </button>
+  </nav>
+
+  <!-- ===================== Audio ===================== -->
+  <main class="panel" id="panel-audio" role="tabpanel" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>Volume Booster</h2>
+        <button class="ghost" id="volReset">Zurücksetzen</button>
+      </div>
+      <div class="big"><span id="volNum">100</span><small>%</small></div>
+      <input type="range" id="volSlider" min="0" max="1000" step="1" value="250" aria-label="Lautstärke">
+      <div class="scale"><span>0</span><span style="left:25%">100</span><span style="left:58.33%">500</span><span style="left:100%">1000</span></div>
+      <div class="chips five" id="volPresets">
+        <button data-gain="1">100</button><button data-gain="2">200</button><button data-gain="3">300</button><button data-gain="5">500</button><button data-gain="10">1000</button>
+      </div>
+      <p class="note" id="volNote">Gilt nur für diesen Tab.</p>
+    </section>
+
+    <section class="card row-card">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></div>
+      <div class="grow">
+        <b>Andere Tabs stummschalten</b>
+        <small id="muteInfo">…</small>
+      </div>
+      <button class="btn" id="muteBtn">Stumm</button>
+    </section>
+  </main>
+
+  <!-- ===================== Video ===================== -->
+  <main class="panel" id="panel-video" role="tabpanel" hidden>
+    <section class="card">
+      <div class="card-head">
+        <h2>Geschwindigkeit</h2>
+        <button class="ghost" id="speedReset">Zurücksetzen</button>
+      </div>
+      <div class="big"><span id="speedNum">1</span><small>×</small></div>
+      <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1" aria-label="Geschwindigkeit">
+      <div class="scale"><span>0,25×</span><span style="left:20%">1×</span><span style="left:46.67%">2×</span><span style="left:100%">4×</span></div>
+      <div class="chips six" id="speedPresets">
+        <button data-rate="0.5">0,5</button><button data-rate="1">1</button><button data-rate="1.25">1,25</button><button data-rate="1.5">1,5</button><button data-rate="2">2</button><button data-rate="3">3</button>
+      </div>
+      <p class="note">Gilt für alle Videos in diesem Tab. Auf der Seite: <kbd>+</kbd> / <kbd>−</kbd></p>
+    </section>
+
+    <section class="card row-card">
+      <div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" class="fillsvg"/></svg></div>
+      <div class="grow">
+        <b>Bild-in-Bild</b>
+        <small id="pipInfo">Video im schwebenden Fenster · <kbd>Alt</kbd>+<kbd>P</kbd></small>
+      </div>
+      <button class="btn" id="pipBtn">Starten</button>
+    </section>
+  </main>
+
+  <!-- ===================== Download ===================== -->
+  <main class="panel" id="panel-download" role="tabpanel" hidden>
+    <section class="card">
+      <div class="page-title" id="pageTitle"></div>
+      <div class="live-banner" id="liveBanner" hidden><span class="dot-rec"></span>Livestream erkannt – wird ab jetzt aufgenommen</div>
+
+      <div class="field">
+        <label>Format</label>
+        <div class="seg" id="formatSeg"></div>
+      </div>
+      <div class="field">
+        <label>Qualität</label>
+        <div class="seg two-line" id="qualitySeg"></div>
+      </div>
+
+      <div class="clip" id="clipBox">
+        <label class="mini-switch"><input type="checkbox" id="clipOn"><i></i><span>Nur Ausschnitt</span></label>
+        <div class="clip-fields" id="clipFields" hidden>
+          <div class="tf"><span>Von</span><input id="clipFrom" placeholder="0:00"><button class="ghost small" data-now="clipFrom">jetzt</button></div>
+          <div class="tf"><span>Bis</span><input id="clipTo" placeholder="Ende"><button class="ghost small" data-now="clipTo">jetzt</button></div>
+        </div>
+        <div class="clip-err" id="clipErr"></div>
+      </div>
+
+      <button class="primary" id="go">
+        <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        <span id="goLabel">Herunterladen</span>
+      </button>
+    </section>
+
+    <section class="card" id="imgSection" hidden>
+      <div class="card-head"><h2>Bilder</h2><small class="img-hint">Originalgröße</small></div>
+      <ul class="imgs" id="imgList"></ul>
+    </section>
+
+    <section class="card" id="jobsSection" hidden>
+      <div class="card-head"><h2>Downloads</h2><button class="ghost" id="clear">Leeren</button></div>
+      <ul id="jobs"></ul>
+    </section>
+
+    <footer class="host">
+      <span class="dot" id="hostDot"></span>
+      <span id="hostText">Prüfe Hilfsprogramm…</span>
+      <span class="spacer"></span>
+      <button class="icon" id="openFolder" title="Download-Ordner öffnen">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"/></svg>
+      </button>
+      <button class="icon" id="update" title="yt-dlp aktualisieren">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>
+      </button>
+    </footer>
+  </main>
+
+  <!-- ===================== Tools ===================== -->
+  <main class="panel" id="panel-tools" role="tabpanel" hidden>
+    <section class="card row-card">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg></div>
+      <div class="grow">
+        <b>Twitch Bot-Check <span class="botdot" id="botDot" hidden></span></b>
+        <small id="botInfo">Öffne einen Twitch-Livestream</small>
+      </div>
+      <button class="btn" id="botBtn" disabled>Öffnen</button>
+    </section>
+
+    <section class="card row-card">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9h8M8 12h8M8 15h5"/></svg></div>
+      <div class="grow">
+        <b>Text aus Bild</b>
+        <small id="ocrInfo">Bereich markieren – Text wird erkannt und kopiert</small>
+      </div>
+      <button class="btn" id="ocrBtn">Auswählen</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>Einstellungen</h2></div>
+      <label class="switch">
+        <span><b>Download-Leiste unter Videos</b><small>Aus = Download nur über dieses Menü</small></span>
+        <input type="checkbox" id="showBar"><i></i>
+      </label>
+      <label class="switch" id="allSitesRow">
+        <span><b>Leiste auf allen Seiten mit Video</b><small>Nicht nur YouTube, Twitch, TikTok & Co.</small></span>
+        <input type="checkbox" id="allSites"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Tastenkürzel auf Seiten</b><small><kbd>+</kbd> / <kbd>−</kbd> Tempo · <kbd>Alt</kbd>+<kbd>P</kbd> Bild-in-Bild</small></span>
+        <input type="checkbox" id="shortcuts"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Bot-Check auf Twitch</b><small>Analysiert Zuschauer & Chat von Livestreams</small></span>
+        <input type="checkbox" id="botcheck"><i></i>
+      </label>
+    </section>
+
+    <section class="card" id="updCard">
+      <div class="card-head"><h2>Updates</h2><small class="img-hint" id="updVer"></small></div>
+      <div class="upd-row">
+        <div class="grow"><b id="updTitle">Prüfe…</b><small id="updInfo"></small></div>
+        <button class="btn" id="updBtn" disabled>Suchen</button>
+      </div>
+      <p class="upd-notes" id="updNotes" hidden></p>
+      <label class="switch">
+        <span><b>Automatisch aktualisieren</b><small>Nur signierte Updates · aktiv, sobald nichts läuft</small></span>
+        <input type="checkbox" id="autoUpdate"><i></i>
+      </label>
+    </section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
