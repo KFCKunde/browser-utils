@@ -1,5 +1,11 @@
 # Änderungen
 
+## 3.5.0
+- Bot-Check funktioniert jetzt auch auf Kick.com – mit Chat, Kontodaten, Verlauf und allen Tabs.
+- Kick: Für jeden Chatter sichtbar, seit wann er dem Kanal folgt; neue Filter „Folgt nicht“ und „Neu gefolgt“, Kick-Level und verlinkte Profile.
+- Erkennt Follow-Bots (folgen seit dem Tag der Kontoerstellung).
+- Weniger Fehlalarme: Konten mit Abo, Mod/VIP oder hohem Level zählen nicht mehr als Bot-Welle; Fan-Wellen (z. B. wenn ein Streamer die Plattform wechselt) werden als solche erkannt.
+
 ## 3.4.0
 - Bot-Check erkennt Bot-Wellen: Diagramm der Erstellungsmonate mit Spitzen-Erkennung und geschätzter Zahl an Bot-Konten.
 - Neu: Konten, die in derselben Stunde erstellt wurden, nie bearbeitete Profile und zufällig wirkende Namen.

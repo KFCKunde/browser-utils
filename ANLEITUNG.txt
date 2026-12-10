@@ -1,6 +1,6 @@
 BROWSER UTILS - Anleitung (Brave / Chrome, Windows)
 ===================================================
-Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Twitch Bot-Check
+Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Bot-Check (Twitch + Kick)
 
 1. ZIP entpacken an einen festen Ort, z. B. nach  Dokumente\Browser Utils
    (Danach den Ordner NICHT mehr verschieben - sonst install.bat erneut ausfuehren.)
@@ -30,7 +30,7 @@ Benutzung - Klick aufs Icon, oben 4 Bereiche:
             "Bilder": Thumbnail / Profilbild / Banner in Originalgroesse speichern
             (YouTube, Twitch, TikTok) -> landet in Downloads\Browser Utils
 - Tools:    "Text aus Bild" -> Bereich auf der Seite aufziehen -> Text wird kopiert.
-            "Twitch Bot-Check": auf Twitch-Livestreams neben der Zuschauerzahl das
+            "Bot-Check": auf Twitch- und Kick-Livestreams neben der Zuschauerzahl das
             Schild anklicken -> Verdachtsstufe 0-100 mit Begruendung, Kurve, Konten.
             Braucht ein paar Minuten Zuschauen fuer ein verlaessliches Ergebnis.
             Einstellungen (Download-Leiste, Tastenkuerzel, Bot-Check).

@@ -45,6 +45,7 @@
     now = now || Date.now();
     ctx = ctx || {};
     const reasons = [], good = [], flagged = new Map();
+    const kick = s.platform === 'kick';
     const flag = (login, why) => { const l = flagged.get(login) || []; if (!l.includes(why)) l.push(why); flagged.set(login, l); };
 
     const samples = (s.samples || []).slice(-900);
@@ -83,7 +84,9 @@
       stats.chatRateExpected = V ? exp / V : 0;
       if (V >= 15) {
         const pts = Math.round(50 * clamp(Math.log(0.5 / Math.max(ratio, 1e-3)) / Math.log(8), 0, 1));
-        if (pts > 0) {
+        if (pts > 0 && s.sampled) {
+          good.push('Chat sehr schnell – nur eine Stichprobe der Nachrichten, die Chat-Beteiligung wird deshalb nicht gewertet');
+        } else if (pts > 0) {
           reasons.push({ id: 'chat', pts, text: `Nur ${fmtN(active)} Chatter in ${Math.round(win)} min bei ~${fmtN(V)} Zuschauern – erwartet wären mind. ~${fmtN(exp)}${modeNote}` });
         } else {
           good.push(`Chat-Beteiligung normal: ${fmtN(active)} Chatter bei ~${fmtN(V)} Zuschauern`);
@@ -107,12 +110,12 @@
     }
     stats.jumps = jumps;
     if (jumps.length) {
-      const pts = Math.min(25, jumps.length * 10);
+      const pts = Math.min(25, jumps.length * 10) / (kick ? 2 : 1);
       const ups = jumps.filter(j => j.kind === 'up'), downs = jumps.filter(j => j.kind === 'down');
       const parts = [];
       if (ups.length) parts.push(`${ups.length}× plötzlich mehr Zuschauer ohne Raid (größter: +${fmtN(Math.max(...ups.map(j => j.d)))})`);
       if (downs.length) parts.push(`${downs.length}× plötzlicher Einbruch (größter: ${fmtN(Math.min(...downs.map(j => j.d)))})`);
-      reasons.push({ id: 'jumps', pts, text: parts.join(', ') });
+      reasons.push({ id: 'jumps', pts: Math.round(pts), text: parts.join(', ') + (kick ? ' – Kick meldet Hosts nicht, deshalb mit Vorsicht' : '') });
     } else if (samples.length >= 30) {
       good.push(raids.length ? 'Zuschauer-Sprünge passen zu Raids' : 'Keine unerklärten Zuschauer-Sprünge');
     }
@@ -152,7 +155,8 @@
       else good.push(`Chatter-Konten überwiegend alt (${pct(stats.young30)} jünger als 30 Tage)`);
 
       // Viele Konten am selben Tag erstellt (3-Tage-Fenster)
-      const sorted = aged.map(([l, u]) => [l, u.c]).sort((a, b) => a[1] - b[1]);
+      // Konten mit Abo, Mod/VIP oder hohem Level sind nachweislich aktiv – sie zählen nicht als Bot-Netz
+      const sorted = aged.filter(([, u]) => !trusted(u)).map(([l, u]) => [l, u.c]).sort((a, b) => a[1] - b[1]);
       let bestN = 0, bestI = 0;
       for (let i = 0, j = 0; i < sorted.length; i++) {
         while (sorted[i][1] - sorted[j][1] > 3 * DAY) j++;
@@ -232,22 +236,30 @@
       const base = Math.max(1, sorted[Math.floor(sorted.length * 0.75)]);
       const limit = Math.max(4, Math.ceil(base * 3), Math.ceil(aged.length * 0.03));
       const spikes = months.filter(([, n]) => n >= limit).map(([m]) => m);
-      const est = months.filter(([, n]) => n >= limit).reduce((a, [, n]) => a + (n - base), 0);
+      const tCount = new Map();
+      for (const [, u] of aged) if (trusted(u)) tCount.set(ym(u.c), (tCount.get(ym(u.c)) || 0) + 1);
+      // geschätzte Bots: Überschuss über dem typischen Monat, aber ohne nachweislich aktive Konten
+      const est = months.filter(([, n]) => n >= limit).reduce((a, [m, n]) => a + Math.max(0, Math.min(n - base, n - (tCount.get(m) || 0))), 0);
+      const inSpikes = months.filter(([, n]) => n >= limit).reduce((a, [, n]) => a + n, 0);
+      const trustedInSpikes = spikes.reduce((a, m) => a + (tCount.get(m) || 0), 0);
       stats.creation = { months, base, limit, spikes, est, share: est / aged.length };
       if (spikes.length) {
         const spikeSet = new Set(spikes);
-        for (const [l, u] of aged) if (spikeSet.has(ym(u.c))) flag(l, 'Spitzen-Monat');
+        for (const [l, u] of aged) if (spikeSet.has(ym(u.c)) && !trusted(u)) flag(l, 'Spitzen-Monat');
       }
       // Wie bei anderen Tools: unter 10 % gilt als normales Rauschen
       if (stats.creation.share >= 0.1) {
         const fmtYm = m => `${String(m % 12 + 1).padStart(2, '0')}/${Math.floor(m / 12)}`;
         reasons.push({ id: 'spike', pts: Math.round(10 + 15 * clamp((stats.creation.share - 0.1) / 0.3, 0, 1)),
           text: `Ungewöhnlich viele Konten in ${spikes.slice(0, 3).map(fmtYm).join(', ')}${spikes.length > 3 ? ' …' : ''} erstellt – geschätzt ${fmtN(est)} Bot-Konten (${pct(stats.creation.share)})` });
+      } else if (spikes.length && inSpikes && trustedInSpikes / inSpikes >= 0.5) {
+        const fmtYm = m => `${String(m % 12 + 1).padStart(2, '0')}/${Math.floor(m / 12)}`;
+        good.push(`Viele Konten aus ${spikes.slice(0, 2).map(fmtYm).join(', ')} haben ein Abo oder sind sehr aktiv – typisch für eine Fan-Welle (z. B. Plattformwechsel des Streamers), kein Bot-Hinweis`);
       } else if (aged.length >= 30) good.push('Erstellungsdaten der Konten gleichmäßig verteilt');
 
       // Mehrere Konten in derselben Stunde erstellt – praktisch nie Zufall
       const byHour = new Map();
-      for (const [l, u] of aged) { const h = Math.floor(u.c / 3600e3); (byHour.get(h) || byHour.set(h, []).get(h)).push(l); }
+      for (const [l, u] of aged) { if (trusted(u)) continue; const h = Math.floor(u.c / 3600e3); (byHour.get(h) || byHour.set(h, []).get(h)).push(l); }
       const need = aged.length > 1500 ? 4 : 3;
       let hourAccs = 0;
       for (const ls of byHour.values()) if (ls.length >= need) { hourAccs += ls.length; ls.forEach(l => flag(l, 'Selbe Stunde erstellt')); }
@@ -277,17 +289,35 @@
       defaultPic: loaded.filter(([, u]) => u.dp).length,
       noBio: loaded.filter(([, u]) => !u.bio).length,
       zeroFollowers: loaded.filter(([, u]) => !u.fo).length,
-      empty: loaded.filter(([, u]) => u.dp && !u.bio && !u.fo).length,
+      empty: loaded.filter(([, u]) => isEmpty(u, kick)).length,
       gone: people.filter(([, u]) => u.gone).length
     };
     if (loaded.length >= 15) {
       const share = P.empty / loaded.length;
-      if (share > 0.3) reasons.push({ id: 'empty', pts: share > 0.5 ? 12 : 8, text: `${pct(share)} der Chatter-Konten sind leer (Standardbild, keine Bio, 0 Follower)` });
+      if (share > 0.3) reasons.push({ id: 'empty', pts: share > 0.5 ? 12 : 8, text: `${pct(share)} der Chatter-Konten sind leer (${kick ? 'Standardbild, 0 Follower, Level 1, kein Abo' : 'Standardbild, keine Bio, 0 Follower'})` });
     }
     if (people.length >= 15 && P.subs / people.length >= 0.2) good.push(`${pct(P.subs / people.length)} der Chatter sind Abonnenten`);
 
+    /* ---------- 11. Follows (nur Kick zeigt sie öffentlich) ---------- */
+    if (kick) {
+      const fl = loaded.filter(([, u]) => u.fs !== undefined);
+      const F = stats.follow = {
+        checked: fl.length,
+        following: fl.filter(([, u]) => u.fs).length,
+        during: fl.filter(([, u]) => u.fs && u.fs >= streamStart).length,
+        atCreation: fl.filter(([, u]) => u.fs && u.c && Math.abs(u.fs - u.c) < DAY && !trusted(u)).length
+      };
+      for (const [l, u] of fl) if (u.fs && u.c && Math.abs(u.fs - u.c) < DAY && !trusted(u)) flag(l, 'Folgt seit Kontoerstellung');
+      if (F.checked >= 20) {
+        const sc = F.atCreation / F.checked;
+        if (sc >= 0.1) reasons.push({ id: 'follow', pts: Math.round(8 + 12 * clamp((sc - 0.1) / 0.3, 0, 1)), text: `${pct(sc)} der Chatter folgen seit dem Tag ihrer Kontoerstellung – typisch für Follow-Bots` });
+        const fr = F.following / F.checked;
+        if (fr >= 0.6 && sc < 0.1) good.push(`${pct(fr)} der Chatter folgen dem Kanal`);
+      }
+    }
+
     // Mehrere Chatbot-Merkmale gleichzeitig verstärken sich
-    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty', 'spike', 'hour'].includes(r.id)).length;
+    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty', 'spike', 'hour', 'follow'].includes(r.id)).length;
     if (chatSignals >= 2) reasons.push({ id: 'combo', pts: chatSignals >= 3 ? 15 : 8, text: 'Mehrere Chatbot-Merkmale treten gemeinsam auf' });
 
     // Gesamtwert + Zuverlässigkeit
@@ -299,7 +329,7 @@
 
     // Bewertung jedes einzelnen Kontos
     const accounts = {};
-    for (const [login, u] of people) accounts[login] = scoreAccount(login, u, flagged.get(login), now, { known: known[login], hop: hop[login] });
+    for (const [login, u] of people) accounts[login] = scoreAccount(login, u, flagged.get(login), now, { known: known[login], hop: hop[login], kick, streamStart });
     stats.suspiciousAccounts = Object.values(accounts).filter(a => a.score >= 50).length;
     const vals = Object.values(accounts);
     stats.dist = { real: vals.filter(a => a.score < 25).length, unclear: vals.filter(a => a.score >= 25 && a.score < 60).length, bot: vals.filter(a => a.score >= 60).length };
@@ -318,23 +348,33 @@
   }
 
   // Bot-Wert eines einzelnen Kontos (0 = wirkt echt, 100 = sehr wahrscheinlich Bot)
+  function trusted(u) {
+    return !!(u.sub || u.sm || u.mod || u.vip || u.fd || u.gift || u.bits || u.pa || u.staff || (u.lvl || 0) >= 10);
+  }
+
+  function isEmpty(u, kick) {
+    return kick ? u.dp && !u.fo && (u.lvl || 0) <= 1 && !u.sub : u.dp && !u.bio && !u.fo;
+  }
+
   function scoreAccount(login, u, flags, now, extra) {
     extra = extra || {};
     const r = [];
     const add = (pts, t) => r.push({ pts, t });
     if (u.c) {
       const d = (now - u.c) / DAY;
-      if (d < 7) add(35, 'Konto jünger als 7 Tage');
-      else if (d < 30) add(20, 'Konto jünger als 30 Tage');
-      else if (d < 90) add(8, 'Konto jünger als 3 Monate');
+      const k = trusted(u) ? 0.5 : 1; // neues Konto mit Abo o. Ä. ist meist ein echter Neuzugang
+      if (d < 7) add(Math.round(35 * k), 'Konto jünger als 7 Tage');
+      else if (d < 30) add(Math.round(20 * k), 'Konto jünger als 30 Tage');
+      else if (d < 90) add(Math.round(8 * k), 'Konto jünger als 3 Monate');
       else if (d > 3 * 365) add(-10, 'Konto älter als 3 Jahre');
     } else if (u.gone) add(25, 'Konto inzwischen gesperrt oder gelöscht');
     if (u.av != null) {
-      if (u.dp) add(12, 'Standard-Profilbild');
-      if (!u.bio) add(4, 'Keine Bio');
-      if (!u.fo) add(6, '0 Follower');
+      // Auf Kick haben auch echte Zuschauer meist kein Bild und keine Bio – deshalb schwächer gewichten
+      if (u.dp) add(extra.kick ? 6 : 12, 'Standard-Profilbild');
+      if (!u.bio && !extra.kick) add(4, 'Keine Bio');
+      if (!u.fo) add(extra.kick ? 2 : 6, '0 Follower');
       else if (u.fo >= 100) add(-10, fmtN(u.fo) + ' Follower');
-      if (u.pa === 'p') add(-40, 'Twitch-Partner');
+      if (u.pa === 'p') add(-40, extra.kick ? 'Verifizierter Kick-Kanal' : 'Twitch-Partner');
       else if (u.pa === 'a') add(-20, 'Affiliate (streamt selbst)');
       else if (u.lb) add(-5, 'Hat schon selbst gestreamt');
     }
@@ -345,6 +385,7 @@
       if (f === 'Schreibt im Takt') add(20, 'Schreibt in exakt gleichen Abständen');
       if (f === 'Selbe Stunde erstellt') add(25, 'In derselben Stunde wie andere Chatter erstellt');
       if (f === 'Spitzen-Monat') add(10, 'In einem auffälligen Spitzen-Monat erstellt');
+      if (f === 'Folgt seit Kontoerstellung') add(20, 'Folgt dem Kanal seit dem Tag der Kontoerstellung');
     }
     if (/^[a-z]+_?[a-z]*\d{4,}$/.test(login)) add(6, 'Name nach Schema Wort + Zahlen');
     else if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(login) || (login.replace(/\D/g, '').length / login.length) > 0.4) add(6, 'Zufällig wirkender Name');
@@ -362,10 +403,21 @@
     if (u.mod) add(-50, 'Moderator');
     if (u.vip) add(-30, 'VIP');
     if (u.ret) add(-5, 'Wiederkehrender Chatter');
+    if (extra.kick) {
+      if (u.lvl >= 30) add(-12, `Kick-Level ${u.lvl}`);
+      else if (u.lvl >= 10) add(-6, `Kick-Level ${u.lvl}`);
+      else if (u.lvl === 1) add(5, 'Kick-Level 1');
+      if (u.fs && extra.streamStart && u.fs >= extra.streamStart && u.c && now - u.c < 30 * DAY) add(10, 'Neues Konto, folgt erst seit diesem Stream');
+      else if (u.fs && now - u.fs > 365 * DAY) add(-8, 'Folgt seit über einem Jahr');
+      if (u.soc >= 1) add(-5, 'Hat Social-Media verlinkt');
+      if (u.og) add(-10, 'OG-Abzeichen');
+      if (u.staff) add(-50, 'Kick-Team');
+      if (u.banned) add(15, 'Im Kanal gesperrt');
+    }
     return { score: clamp(r.reduce((a, x) => a + x.pts, 0), 0, 100), reasons: r };
   }
 
-  const api = { analyze, scoreAccount, normalizeText, expectedChatters, isBotName, KNOWN_BOTS };
+  const api = { analyze, scoreAccount, isEmpty, normalizeText, expectedChatters, isBotName, KNOWN_BOTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.BUBot = api;
 })(typeof self !== 'undefined' ? self : this);

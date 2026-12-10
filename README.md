@@ -29,13 +29,14 @@ Danach kommen alle Updates automatisch.
 ## 🧰 Tools
 - **Text aus Bild (OCR):** Bereich auf der Seite aufziehen → Text wird erkannt und in die Zwischenablage kopiert.
   Nutzt die in Windows eingebaute Texterkennung (Deutsch, Englisch, … je nach installierten Sprachen).
-- **Twitch Bot-Check:** Auf Twitch-Livestreams erscheint neben der Zuschauerzahl ein Schild mit einer Verdachtsstufe von 0–100. Ein Klick öffnet die Analyse:
+- **Bot-Check (Twitch & Kick):** Auf Twitch- und Kick-Livestreams erscheint neben der Zuschauerzahl bzw. dem Folgen-Knopf ein Schild mit einer Verdachtsstufe von 0–100. Ein Klick öffnet die Analyse:
   - Chat-Beteiligung im Vergleich zu Streams ähnlicher Größe
   - Zuschauerkurve mit Raids und unerklärten Sprüngen, unnatürlich flache Kurven
   - Alter der Chatter-Konten, viele am selben Tag erstellte Konten, kopierte Nachrichten, Floskeln, Nachrichten im Takt
   - Verhältnis Zuschauer zu Followern, Verlauf früherer Streams, CSV-Export
   - **Konten:** jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten)
   - **Bot-Wellen:** Erstellungsmonate der Konten mit Spitzen-Erkennung, Konten aus derselben Stunde, Stammchatter und Kanal-Hopper
+  - **Kick:** zusätzlich, seit wann jeder Chatter dem Kanal folgt, Kick-Level und verlinkte Profile; erkennt Follow-Bots (folgen seit Kontoerstellung) und Fan-Wellen bei Plattformwechseln
   - **Statistik:** Anteil Abonnenten, Prime, Standard-Profilbilder, leere Konten; zeigt, ob alle Chatter folgen müssen
   Der Chat wird anonym mitgelesen (kein Login nötig), alle Daten bleiben lokal im Browser. Ergebnis ist ein Verdacht, kein Beweis.
 - **Einstellungen:** Download-Leiste an/aus, Leiste auf allen Seiten, Tastenkürzel an/aus, Bot-Check an/aus.

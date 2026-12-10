@@ -433,14 +433,14 @@ function initTools() {
   initBotCheck();
 }
 
-/* ---------------- Twitch Bot-Check ---------------- */
+/* ---------------- Bot-Check (Twitch + Kick) ---------------- */
 
 const BOT_COLORS = ['#34d399', '#fbbf24', '#fb923c', '#f87171'];
 
 async function initBotCheck() {
   const info = $('botInfo'), btn = $('botBtn'), dot = $('botDot');
   btn.disabled = true; dot.hidden = true;
-  if (!isWeb || !/(^|\.)twitch\.tv$/.test(new URL(tab.url).hostname)) { info.textContent = 'Öffne einen Twitch-Livestream'; return; }
+  if (!isWeb || !/(^|\.)(twitch\.tv|kick\.com)$/.test(new URL(tab.url).hostname)) { info.textContent = 'Öffne einen Twitch- oder Kick-Livestream'; return; }
   if (!$('botcheck').checked) { info.textContent = 'Ausgeschaltet – unten in den Einstellungen aktivieren'; return; }
   const st = await chrome.tabs.sendMessage(tab.id, { cmd: 'bot:status' }, { frameId: 0 }).catch(() => null);
   if (!st) { info.textContent = 'Seite einmal neu laden (F5)'; return; }

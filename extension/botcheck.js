@@ -1,12 +1,22 @@
-// Browser Utils – Twitch Bot-Check: sammelt Zuschauerzahlen + Chat und zeigt eine Verdachtsstufe.
+// Browser Utils – Bot-Check für Twitch und Kick: sammelt Zuschauerzahlen + Chat und zeigt eine Verdachtsstufe.
 (() => {
-  if (window.top !== window || !/(^|\.)twitch\.tv$/.test(location.hostname)) return;
+  const PLATFORM = /(^|\.)twitch\.tv$/.test(location.hostname) ? 'twitch' : /(^|\.)kick\.com$/.test(location.hostname) ? 'kick' : null;
+  if (window.top !== window || !PLATFORM) return;
+  const KICK = PLATFORM === 'kick';
+  const PNAME = KICK ? 'Kick' : 'Twitch';
+  const profileUrl = l => KICK ? 'https://kick.com/' + encodeURIComponent(l) : 'https://www.twitch.tv/' + encodeURIComponent(l);
+  // Speicher-Schlüssel: Kick-Kanäle bekommen ein Präfix, damit sie sich nicht mit gleichnamigen Twitch-Kanälen mischen
+  const skey = ch => (KICK ? 'kick:' : '') + ch;
+  const chName = k => k.startsWith('kick:') ? k.slice(5) + ' (Kick)' : k;
 
   const CID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'; // öffentliche Client-ID der Twitch-Webseite
   const MIN = 60000, DAY = 864e5;
   const RESERVED = new Set(('directory videos settings search downloads jobs p store turbo subscriptions inventory wallet ' +
     'drops friends moderator u popout embed login signup prime bits following browse messages user team clip ' +
     'collections products redeem broadcast creatorcamp legal security privacy').split(' '));
+  const KICK_RESERVED = new Set(('browse categories category following search dashboard settings subscriptions transactions ' +
+    'terms-of-service privacy-policy community-guidelines dmca-policy copyright faq contact careers about video videos clips ' +
+    'login signup popout kick-verified creator-dashboard affiliate support help').split(' '));
 
   let settings = BU.DEFAULTS;
   let channel = null;      // aktueller Kanal (login)
@@ -20,7 +30,7 @@
   const HOP_WINDOW = 6 * 3600e3;
 
   async function loadMemory(ch) {
-    const k = 'bot:seen:' + ch;
+    const k = 'bot:seen:' + skey(ch);
     const d = await chrome.storage.local.get([k, 'bot:global']);
     const seen = d[k] || {};
     known = {};
@@ -28,7 +38,7 @@
     hop = {};
     const now = Date.now();
     for (const [l, list] of Object.entries(d['bot:global'] || {})) {
-      const others = list.filter(([c, t]) => c !== ch && now - t < HOP_WINDOW).map(([c]) => c);
+      const others = list.filter(([c, t]) => c !== skey(ch) && now - t < HOP_WINDOW).map(([c]) => chName(c));
       if (others.length) hop[l] = [...new Set(others)];
     }
   }
@@ -37,7 +47,7 @@
     if (!S || !channel) return;
     const now = Date.now();
     const active = Object.entries(S.users).sort((a, b) => b[1].n - a[1].n);
-    const k = 'bot:seen:' + channel;
+    const k = 'bot:seen:' + skey(channel);
     const d = await chrome.storage.local.get([k, 'bot:global']);
     // Stammchatter: die aktivsten 3000 Konten der letzten 10 Streams
     const seen = d[k] || {};
@@ -48,8 +58,8 @@
     const g = d['bot:global'] || {};
     for (const [l, u] of active) {
       if (now - u.last > HOP_WINDOW) continue;
-      const list = (g[l] || []).filter(([c, t]) => c !== channel && now - t < HOP_WINDOW);
-      list.push([channel, u.last]);
+      const list = (g[l] || []).filter(([c, t]) => c !== skey(channel) && now - t < HOP_WINDOW);
+      list.push([skey(channel), u.last]);
       g[l] = list;
     }
     for (const [l, list] of Object.entries(g)) { const keep = list.filter(([, t]) => now - t < HOP_WINDOW); if (keep.length) g[l] = keep; else delete g[l]; }
@@ -75,13 +85,134 @@
   const AGES_Q = `query($l:[String!]){users(logins:$l){login displayName createdAt updatedAt description profileImageURL(width:50) followers{totalCount} roles{isPartner isAffiliate} lastBroadcast{startedAt} videos{totalCount}}}`;
 
   function channelFromPath() {
+    if (KICK) {
+      const k = location.pathname.match(/^\/([a-zA-Z0-9_-]{2,30})\/?$/);
+      const c = k && k[1].toLowerCase();
+      return c && !KICK_RESERVED.has(c) ? c : null;
+    }
     const m = location.pathname.match(/^\/([a-zA-Z0-9_]{3,25})\/?$/);
     if (!m) return null;
     const c = m[1].toLowerCase();
     return RESERVED.has(c) ? null : c;
   }
 
+  /* ---------------- Kick-Daten (öffentliche Schnittstellen der Kick-Webseite) ---------------- */
+
+  let kickId = null;
+  const kts = v => { if (!v) return 0; const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(v) ? v : String(v).replace(' ', 'T') + 'Z'); return Number.isFinite(t) ? t : 0; };
+  async function kget(path) {
+    const r = await fetch(path, { headers: { accept: 'application/json' }, credentials: 'include' });
+    if (r.status === 404) return 404;
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  // Liefert dieselbe Form wie die Twitch-Abfrage, damit der Rest gleich bleibt
+  async function kickInfo(ch) {
+    const j = await kget('/api/v2/channels/' + encodeURIComponent(ch));
+    if (j === 404) return null;
+    kickId = j.id;
+    const ls = j.livestream, cr = j.chatroom || {};
+    return {
+      id: j.id,
+      followers: { totalCount: Number(j.followers_count) || 0 },
+      room: { followersOnly: cr.followers_mode ? (Number(cr.following_min_duration) || 0) : -1, subsOnly: !!cr.subscribers_mode,
+        emoteOnly: !!cr.emotes_mode, slow: cr.slow_mode ? (Number(cr.message_interval) || 0) : 0 },
+      stream: ls && ls.is_live !== false ? {
+        id: 'k' + ls.id, viewersCount: Number(ls.viewer_count) || 0,
+        createdAt: new Date(kts(ls.start_time) || kts(ls.created_at) || Date.now()).toISOString(),
+        title: ls.session_title || '', game: ls.categories && ls.categories[0] ? { name: ls.categories[0].name } : null
+      } : null
+    };
+  }
+
+  // Konto-Details: Alter, Follow-Datum, Abo, Level, Follower, Bio
+  let kBusy = false, kPause = 0;
+  async function kickAges() {
+    if (!S || kBusy || Date.now() < kPause) return;
+    const todo = Object.entries(S.users).filter(([, u]) => u.c == null && !u.q && !u.gone).slice(0, 3);
+    if (!todo.length) return;
+    kBusy = true;
+    const ch = channel;
+    await Promise.all(todo.map(async ([l, u]) => {
+      u.q = 1;
+      try {
+        const [a, b] = await Promise.all([
+          kget(`/api/v2/channels/${encodeURIComponent(ch)}/users/${encodeURIComponent(u.un || l)}`),
+          kget('/api/v2/channels/' + encodeURIComponent(l)).catch(() => null)
+        ]);
+        if (a === 404) { u.gone = 1; return; }
+        u.c = kts(a.created_at) || null;
+        u.fs = kts(a.following_since);
+        if (a.subscribed_for > 0) { u.sub = 1; u.sm = Math.max(u.sm || 0, a.subscribed_for); }
+        if (a.is_moderator) u.mod = 1;
+        if (a.banned) u.banned = 1;
+        u.av = a.profile_pic || '';
+        u.dp = a.profile_pic ? 0 : 1;
+        if (b && b !== 404) {
+          u.fo = Number(b.followers_count) || 0;
+          u.bio = ((b.user && b.user.bio) || '').slice(0, 160);
+          u.pa = b.verified ? 'p' : b.is_affiliate ? 'a' : '';
+          u.lb = b.livestream ? Date.now() : 0;
+          const so = b.user || {};
+          u.soc = ['instagram', 'twitter', 'youtube', 'discord', 'tiktok', 'facebook'].filter(k => so[k]).length;
+        } else { u.fo = 0; u.bio = ''; }
+      } catch (e) {
+        delete u.q;             // später nochmal
+        kPause = Date.now() + 20000; // Kick bremst – kurz warten
+      }
+    }));
+    kBusy = false;
+  }
+
+  // Chat: die Kick-Seite stellt die letzten Nachrichten bereit – regelmäßig abholen, Doppelte überspringen
+  let kTimer = null, kSeen = new Set();
+  function openKickChat() {
+    const ch = channel;
+    kSeen = new Set();
+    let firstRound = true;
+    const tick = async () => {
+      if (!live || channel !== ch || !S) return;
+      let fresh = 0;
+      try {
+        if (kickId) {
+          const j = await kget(`/api/v2/channels/${kickId}/messages`);
+          const list = (j && j.data && j.data.messages) || [];
+          const from = Math.max(S.chatFrom, S.saved || 0);
+          for (const m of list.slice().reverse()) {
+            if (kSeen.has(m.id)) continue;
+            kSeen.add(m.id); fresh++;
+            if (kts(m.created_at) >= from - 1000) onKickMessage(m);
+          }
+          if (kSeen.size > 4000) kSeen = new Set([...kSeen].slice(-1500));
+        }
+      } catch (e) { /* nächster Versuch */ }
+      const overflow = !firstRound && fresh >= 25;
+      if (overflow) S.sampled = 1; // sehr schneller Chat: nur Stichprobe
+      firstRound = false;
+      kTimer = setTimeout(tick, overflow ? 1200 : fresh > 10 ? 2000 : 3000);
+    };
+    tick();
+  }
+
+  function onKickMessage(m) {
+    const sd = m.sender || {};
+    const login = String(sd.slug || sd.username || '').toLowerCase();
+    if (!login || !S) return;
+    const id = sd.identity || {};
+    const b = {};
+    for (const x of id.badges || []) b[x.type] = x.count || 1;
+    let lvl = 0;
+    for (const x of id.badges_v2 || []) if (x.name === 'level' && x.metadata) lvl = Number(x.metadata.level) || 0;
+    addMessage(login, String(m.content || '').replace(/\[emote:\d+:([^\]]*)\]/g, '$1'), kts(m.created_at) || Date.now(), {
+      dn: sd.username && sd.username.toLowerCase() !== login ? sd.username : undefined, un: sd.username || undefined,
+      mod: b.moderator, bc: b.broadcaster, vip: b.vip, sub: b.subscriber || b.founder, sm: b.subscriber, fd: b.founder,
+      gift: b.sub_gifter, og: b.og, ver: b.verified, staff: b.staff, lvl, col: id.color || ''
+    });
+  }
+
   function domViewers() {
+    if (KICK) return null;
     const el = document.querySelector('[data-a-target="animated-channel-viewers-count"]');
     if (!el) return null;
     const n = parseInt(el.textContent.replace(/\D/g, ''), 10);
@@ -94,20 +225,20 @@
     return {
       channel, streamId: info.stream.id, title: info.stream.title || '', game: info.stream.game ? info.stream.game.name : '',
       streamStart: Date.parse(info.stream.createdAt) || Date.now(), chatFrom: Date.now(), followers: info.followers ? info.followers.totalCount : null,
-      samples: [], raids: [], users: {}, texts: [], mpm: [], messages: 0, bans: 0, room: {}, saved: 0
+      platform: PLATFORM, samples: [], raids: [], users: {}, texts: [], mpm: [], messages: 0, bans: 0, room: {}, saved: 0
     };
   }
 
   async function start(ch) {
     channel = ch;
-    const key = 'bot:' + ch;
+    const key = 'bot:' + skey(ch);
     const stored = (await chrome.storage.local.get(key))[key] || {};
     history = stored.history || [];
     await loadMemory(ch);
     const prev = stored.current;
     await poll(prev);
     pollTimer = setInterval(() => poll(), 20000);
-    ageTimer = setInterval(lookupAges, 8000);
+    ageTimer = setInterval(KICK ? kickAges : lookupAges, KICK ? 1500 : 8000);
     saveTimer = setInterval(save, 30000);
   }
 
@@ -115,14 +246,14 @@
     if (S) save();
     clearInterval(pollTimer); clearInterval(ageTimer); clearInterval(saveTimer);
     closeChat();
-    channel = null; S = null; live = false; report = null; history = [];
+    channel = null; S = null; live = false; report = null; history = []; kickId = null;
     render();
   }
 
   async function poll(prev) {
     const ch = channel;
     let info;
-    try { info = (await gql(INFO_Q, { l: ch })).user; } catch (e) { info = undefined; }
+    try { info = KICK ? await kickInfo(ch) : (await gql(INFO_Q, { l: ch })).user; } catch (e) { info = undefined; }
     if (ch !== channel) return;
     if (info === undefined) { // Schnittstelle nicht erreichbar -> Zahl von der Seite nehmen
       const v = domViewers();
@@ -148,6 +279,7 @@
       loadMemory(channel); // ohne den laufenden Stream als "früher" zu zählen
     }
     S.followers = info.followers ? info.followers.totalCount : S.followers;
+    if (info.room) S.room = info.room;
     S.title = info.stream.title || S.title;
     S.game = info.stream.game ? info.stream.game.name : S.game;
     S.samples.push({ t: Date.now(), v: info.stream.viewersCount });
@@ -202,7 +334,7 @@
       chatters: r.stats.chatters, score: r.score, confidence: r.confidence, saved: S.saved
     };
     history = [summary, ...history.filter(h => h.id !== S.streamId)].sort((a, b) => b.start - a.start).slice(0, 30);
-    try { await chrome.storage.local.set({ ['bot:' + channel]: { current: S, history } }); } catch (e) { /* Speicher voll */ }
+    try { await chrome.storage.local.set({ ['bot:' + skey(channel)]: { current: S, history } }); } catch (e) { /* Speicher voll */ }
   }
 
   /* ---------------- Chat (anonym, nur lesen) ---------------- */
@@ -218,6 +350,7 @@
 
   function openChat() {
     closeChat();
+    if (KICK) return openKickChat();
     const ch = channel;
     ws = new WebSocket('wss://irc-ws.chat.twitch.tv:443');
     ws.onopen = () => {
@@ -234,7 +367,7 @@
   }
 
   function closeChat() {
-    clearTimeout(wsTimer);
+    clearTimeout(wsTimer); clearTimeout(kTimer);
     if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
   }
 
@@ -246,40 +379,14 @@
     const m = rest.match(/^:(\w+)!\S+ PRIVMSG #\w+ :(.*)$/) ;
     const now = Date.now();
     if (m) {
-      const login = m[1], text = m[2];
       const badges = tags.badges || '';
-      let u = S.users[login];
-      if (!u) {
-        u = S.users[login] = { n: 0, last: 0, ts: [], seen: now, msgs: [] };
-        if (tags['first-msg'] === '1') { u.first = 1; u.fx = BUBot.normalizeText(text).slice(0, 80); }
-      }
-      u.n++; u.last = now; u.ts.push(now); if (u.ts.length > 12) u.ts.shift();
-      if (/moderator\//.test(badges)) u.mod = 1;
-      if (/broadcaster\//.test(badges)) u.bc = 1;
-      if (/vip\//.test(badges)) u.vip = 1;
-      if (tags.subscriber === '1') u.sub = 1;
       const months = (tags['badge-info'] || '').match(/(?:subscriber|founder)\/(\d+)/);
-      if (months) u.sm = Math.max(u.sm || 0, parseInt(months[1], 10));
-      if (/founder\//.test(badges)) u.fd = 1;
-      if (/premium\//.test(badges)) u.prime = 1;
-      if (/turbo\//.test(badges)) u.turbo = 1;
-      if (/(^|,)bits\//.test(badges)) u.bits = 1;
-      if (/sub-gift/.test(badges)) u.gift = 1;
-      if (tags['returning-chatter'] === '1') u.ret = 1;
-      u.col = tags.color || '';
-      if (!u.msgs) u.msgs = [];
-      u.msgs.push(text.slice(0, 200)); if (u.msgs.length > 5) u.msgs.shift();
-      S.messages++;
-      const x = BUBot.normalizeText(text);
-      if (x.split(' ').length >= 3 && !text.startsWith('!')) {
-        S.texts.push({ t: now, u: login, x: x.slice(0, 120) });
-        while (S.texts.length && now - S.texts[0].t > 15 * MIN) S.texts.shift();
-        if (S.texts.length > 4000) S.texts.splice(0, S.texts.length - 4000);
-      }
-      const minute = Math.floor(now / MIN) * MIN;
-      const last = S.mpm[S.mpm.length - 1];
-      if (last && last[0] === minute) last[1]++; else S.mpm.push([minute, 1]);
-      if (S.mpm.length > 600) S.mpm.shift();
+      addMessage(m[1], m[2], Date.now(), {
+        first: tags['first-msg'] === '1', mod: /moderator\//.test(badges), bc: /broadcaster\//.test(badges), vip: /vip\//.test(badges),
+        sub: tags.subscriber === '1', sm: months ? parseInt(months[1], 10) : 0, fd: /founder\//.test(badges), prime: /premium\//.test(badges),
+        turbo: /turbo\//.test(badges), bits: /(^|,)bits\//.test(badges), gift: /sub-gift/.test(badges), ret: tags['returning-chatter'] === '1',
+        col: tags.color || ''
+      });
       return;
     }
     if (/ USERNOTICE #/.test(rest) && tags['msg-id'] === 'raid') {
@@ -294,6 +401,34 @@
       return;
     }
     if (/ CLEARCHAT #\w+ :\w+/.test(rest)) S.bans++;
+  }
+
+  function addMessage(login, text, now, f) {
+    let u = S.users[login];
+    if (!u) {
+      u = S.users[login] = { n: 0, last: 0, ts: [], seen: now, msgs: [] };
+      if (f.first) { u.first = 1; u.fx = BUBot.normalizeText(text).slice(0, 80); }
+    }
+    u.n++; u.last = Math.max(u.last, now); u.ts.push(now); if (u.ts.length > 12) u.ts.shift();
+    for (const k of ['mod', 'bc', 'vip', 'sub', 'fd', 'prime', 'turbo', 'bits', 'gift', 'ret', 'og', 'ver', 'staff']) if (f[k]) u[k] = 1;
+    if (f.sm) u.sm = Math.max(u.sm || 0, f.sm);
+    if (f.lvl) u.lvl = f.lvl;
+    if (f.dn) u.dn = f.dn;
+    if (f.un) u.un = f.un;
+    u.col = f.col || '';
+    if (!u.msgs) u.msgs = [];
+    u.msgs.push(text.slice(0, 200)); if (u.msgs.length > 5) u.msgs.shift();
+    S.messages++;
+    const x = BUBot.normalizeText(text);
+    if (x.split(' ').length >= 3 && !text.startsWith('!')) {
+      S.texts.push({ t: now, u: login, x: x.slice(0, 120) });
+      while (S.texts.length && now - S.texts[0].t > 15 * MIN) S.texts.shift();
+      if (S.texts.length > 4000) S.texts.splice(0, S.texts.length - 4000);
+    }
+    const minute = Math.floor(now / MIN) * MIN;
+    const last = S.mpm[S.mpm.length - 1];
+    if (last && last[0] === minute) last[1]++; else if (!last || last[0] < minute) S.mpm.push([minute, 1]);
+    if (S.mpm.length > 600) S.mpm.shift();
   }
 
   /* ---------------- Auswertung ---------------- */
@@ -447,8 +582,14 @@
   // Pill neben die Zuschauerzahl setzen (Twitch baut die Seite oft neu – deshalb laufend prüfen)
   function placeHost() {
     ensureHost();
-    const vc = document.querySelector('[data-a-target="animated-channel-viewers-count"]');
-    const anchor = vc && (vc.closest('p') || vc).parentElement;
+    let anchor;
+    if (KICK) {
+      const fb = document.querySelector('[data-testid="follow-button"]');
+      anchor = fb && fb.parentElement;
+    } else {
+      const vc = document.querySelector('[data-a-target="animated-channel-viewers-count"]');
+      anchor = vc && (vc.closest('p') || vc).parentElement;
+    }
     if (anchor) {
       if (host.parentElement !== anchor) anchor.appendChild(host);
       pillEl.classList.remove('float');
@@ -530,10 +671,11 @@
         </div>`;
       const fo = S.room.followersOnly;
       body += `<div class="card"><h3>Angemeldet &amp; Follower</h3>
-          <div class="r"><span class="p" style="background:#202027">👤</span><span><b>${fmtN(st.chatters)}</b> Zuschauer sind sicher angemeldet (sie haben gechattet). Wie viele der übrigen ${fmtN(Math.max(0, st.viewers - st.chatters))} Zuschauer angemeldet sind, verrät Twitch nicht öffentlich.</span></div>
+          <div class="r"><span class="p" style="background:#202027">👤</span><span><b>${fmtN(st.chatters)}</b> Zuschauer sind sicher angemeldet (sie haben gechattet). Wie viele der übrigen ${fmtN(Math.max(0, st.viewers - st.chatters))} Zuschauer angemeldet sind, verrät ${PNAME} nicht öffentlich.</span></div>
           <div class="r"><span class="p" style="background:#202027">♥</span><span>${fo >= 0
             ? `<b>Alle Chatter folgen dem Kanal</b> – der Chat ist nur für Follower${fo ? ` (seit mind. ${fo >= 1440 ? Math.round(fo / 1440) + ' Tag(en)' : fo + ' min'})` : ''}.`
-            : 'Ob einzelne Chatter folgen, zeigt Twitch nur Moderatoren – das kann keine Erweiterung öffentlich abfragen.'}</span></div>
+            : KICK ? 'Kein Follower-Modus – wer folgt, steht unten.' : 'Ob einzelne Chatter folgen, zeigt Twitch nur Moderatoren – das kann keine Erweiterung öffentlich abfragen.'}</span></div>
+          ${st.follow ? `<div class="r"><span class="p" style="background:#202027">✓</span><span><b>${fmtN(st.follow.following)}</b> von ${fmtN(st.follow.checked)} geprüften Chattern folgen dem Kanal (${fmtPct(st.follow.following / Math.max(1, st.follow.checked))}) · ${fmtN(st.follow.during)} erst während dieses Streams · ${fmtN(st.follow.atCreation)} seit Kontoerstellung</span></div>` : ''}
           <div class="r"><span class="p" style="background:#202027">★</span><span>Kanal hat <b>${fmtN(S.followers)}</b> Follower · ${st.followerRatio != null ? fmtPct(st.followerRatio) + ' davon schauen gerade' : ''}</span></div>
         </div>`;
       if (st.dist) {
@@ -599,7 +741,7 @@
     ['all', 'Alle', () => true],
     ['sus', 'Verdächtig', (u, a) => a.score >= 50],
     ['young', 'Neu < 30 T', u => u.c && Date.now() - u.c < 30 * DAY],
-    ['empty', 'Leere Konten', u => u.av != null && u.dp && !u.bio && !u.fo],
+    ['empty', 'Leere Konten', u => u.av != null && BUBot.isEmpty(u, KICK)],
     ['subs', 'Abonnenten', u => u.sub],
     ['first', 'Erst-Chatter', u => u.first],
     ['streamers', 'Streamer', u => u.pa],
@@ -607,6 +749,9 @@
     ['hopper', 'Kanal-Hopper', (u, a, l) => (hop[l] || []).length >= 2],
     ['spike', 'Spitzen-Monat', (u, a) => a.reasons.some(r => /Spitzen-Monat|derselben Stunde/.test(r.t))]
   ];
+  if (KICK) FILTERS.splice(5, 1,
+    ['nofollow', 'Folgt nicht', u => u.av != null && !u.fs],
+    ['newfollow', 'Neu gefolgt', u => u.fs && S && u.fs >= S.streamStart]);
 
   function accountRows() {
     const acc = report.accounts || {};
@@ -663,6 +808,7 @@
       if (u.sub) icons.push(`<span class="ic sub" title="Abonnent${u.sm ? ' seit ' + u.sm + ' Monaten' : ''}">${u.sm ? u.sm + 'M' : 'SUB'}</span>`);
       if (u.prime) icons.push('<span class="ic pr" title="Prime Gaming">P</span>');
       if (u.first) icons.push('<span class="ic fi" title="Erste Nachricht in diesem Kanal">NEU</span>');
+      if (u.fs) icons.push(`<span class="ic fo" title="Folgt seit ${new Date(u.fs).toLocaleDateString('de-DE')}" style="color:#f472b6">♥</span>`);
       html += `<div class="arow${accOpen === l ? ' open' : ''}" data-acc="${esc(l)}">
           ${u.av ? `<img class="av" src="${esc(u.av)}" alt="" loading="lazy">` : '<span class="av"></span>'}
           <div class="who"><b>${esc(u.dn || l)}</b><small>${u.c ? ageText(u.c) + ' alt' : u.gone ? 'gesperrt/gelöscht' : '…'} · ${fmtN(u.n)} Nachr.${u.av != null ? ' · ' + fmtN(u.fo) + ' Follower' : ''}</small></div>
@@ -680,11 +826,14 @@
     const d = t => t ? new Date(t).toLocaleDateString('de-DE') : '–';
     const items = [
       ['Erstellt', u.c ? `${d(u.c)} (${ageText(u.c)})` : '–'],
-      ['Profil geändert', d(u.up)],
+      ...(KICK ? [
+        ['Folgt seit', u.av == null ? '…' : u.fs ? `${d(u.fs)} (${ageText(u.fs)})${S && u.fs >= S.streamStart ? ' – während dieses Streams' : ''}` : 'folgt nicht'],
+        ['Kick-Level', u.lvl ? String(u.lvl) : '–'],
+        ['Verlinkte Profile', u.soc != null ? String(u.soc) : '…']
+      ] : [['Profil geändert', d(u.up)]]),
       ['Follower', u.av != null ? fmtN(u.fo) : '…'],
-      ['Status', u.pa === 'p' ? 'Partner' : u.pa === 'a' ? 'Affiliate' : 'Zuschauer'],
-      ['Letzter eigener Stream', u.lb ? d(u.lb) : 'nie'],
-      ['Videos', u.av != null ? fmtN(u.vd) : '…'],
+      ['Status', u.pa === 'p' ? (KICK ? 'Verifiziert' : 'Partner') : u.pa === 'a' ? 'Affiliate' : 'Zuschauer'],
+      ...(KICK ? [['Streamt gerade', u.lb ? 'ja' : 'nein']] : [['Letzter eigener Stream', u.lb ? d(u.lb) : 'nie'], ['Videos', u.av != null ? fmtN(u.vd) : '…']]),
       ['Abo', u.sub ? (u.sm ? `${u.sm} Monate` : 'ja') + (u.fd ? ' · Founder' : '') : 'nein'],
       ['Nachrichten', `${fmtN(u.n)} · zuerst ${u.seen ? clock(u.seen) : '–'}, zuletzt ${clock(u.last)}`],
       ['Namensfarbe', u.col ? `<span style="color:${esc(u.col)}">■</span> ${esc(u.col)}` : 'Standard'],
@@ -693,7 +842,7 @@
       ['Stammchatter', known[l] ? 'ja – schon in früheren Streams' : 'nein'],
       ['Auch aktiv in', (hop[l] || []).length ? hop[l].map(c => esc(c)).join(', ') : '–']
     ];
-    const badges = [u.mod && 'Moderator', u.vip && 'VIP', u.prime && 'Prime', u.turbo && 'Turbo', u.bits && 'Bits', u.gift && 'Abo-Geschenke', u.ret && 'Wiederkehrend', u.first && 'Erst-Chatter'].filter(Boolean);
+    const badges = [u.banned && 'Gesperrt', u.staff && 'Kick-Team', u.ver && 'Verifiziert', u.og && 'OG', u.mod && 'Moderator', u.vip && 'VIP', u.prime && 'Prime', u.turbo && 'Turbo', u.bits && 'Bits', u.gift && 'Abo-Geschenke', u.ret && 'Wiederkehrend', u.first && 'Erst-Chatter'].filter(Boolean);
     const reasons = [...a.reasons].sort((x, y) => y.pts - x.pts);
     return `<div class="adet">
         <div class="dgrid">${items.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>
@@ -702,7 +851,7 @@
         <h3 style="margin-top:10px">Bot-Wert ${a.score} – warum?</h3>
         ${reasons.length ? reasons.map(x => `<div class="r ${x.pts > 0 ? 'bad' : 'ok'}"><span class="p">${x.pts > 0 ? '+' : ''}${x.pts}</span><span>${esc(x.t)}</span></div>`).join('') : '<div class="note">Keine Auffälligkeiten.</div>'}
         ${u.msgs && u.msgs.length ? `<h3 style="margin-top:10px">Letzte Nachrichten</h3>${u.msgs.map(m => `<div class="msg">${esc(m)}</div>`).join('')}` : ''}
-        <a class="btn link" href="https://www.twitch.tv/${esc(l)}" target="_blank" rel="noopener">Profil auf Twitch öffnen</a>
+        <a class="btn link" href="${esc(profileUrl(l))}" target="_blank" rel="noopener">Profil auf ${PNAME} öffnen</a>
       </div>`;
   }
 
@@ -714,15 +863,15 @@
   function exportAccountsCsv() {
     const acc = report.accounts || {};
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const lines = ['Konto;Bot-Wert;Erstellt;Follower;Nachrichten;Abo-Monate;Erst-Chatter;Standard-Bild;Bio;Status;Gründe'];
+    const lines = ['Konto;Bot-Wert;Erstellt;Folgt seit;Follower;Nachrichten;Abo-Monate;Erst-Chatter;Standard-Bild;Bio;Status;Gründe'];
     for (const [l, u] of Object.entries(S.users)) {
       const a = acc[l]; if (!a) continue;
-      lines.push([l, a.score, u.c ? new Date(u.c).toISOString().slice(0, 10) : '', u.fo ?? '', u.n, u.sm || (u.sub ? 1 : 0), u.first ? 'ja' : '', u.dp ? 'ja' : '',
+      lines.push([l, a.score, u.c ? new Date(u.c).toISOString().slice(0, 10) : '', u.fs ? new Date(u.fs).toISOString().slice(0, 10) : '', u.fo ?? '', u.n, u.sm || (u.sub ? 1 : 0), u.first ? 'ja' : '', u.dp ? 'ja' : '',
         q(u.bio || ''), u.pa === 'p' ? 'Partner' : u.pa === 'a' ? 'Affiliate' : '', q(a.reasons.filter(r => r.pts > 0).map(r => r.t).join(', '))].join(';'));
     }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv' }));
-    a.download = `botcheck-konten-${channel}-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `botcheck-konten-${PLATFORM}-${channel}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
@@ -824,13 +973,13 @@
       const a = document.createElement('a');
       const data = { channel, exported: new Date().toISOString(), report: { score: report.score, label: report.label, reasons: report.reasons, stats: report.stats }, session: S, history };
       a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
-      a.download = `botcheck-${channel}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `botcheck-${PLATFORM}-${channel}-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }
     if (act === 'acccsv') exportAccountsCsv();
     if (act === 'reset' && confirm(`Alle gespeicherten Bot-Check-Daten für ${channel} löschen?`)) {
-      chrome.storage.local.remove('bot:' + channel);
+      chrome.storage.local.remove('bot:' + skey(channel));
       history = [];
       const ch = channel; stop(); start(ch);
     }
