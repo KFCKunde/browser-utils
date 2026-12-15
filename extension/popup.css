@@ -64,6 +64,7 @@ input[type=range]:disabled { opacity: .4; }
 .chips { display: grid; gap: 6px; margin-top: 10px; }
 .chips.five { grid-template-columns: repeat(5, 1fr); }
 .chips.six { grid-template-columns: repeat(6, 1fr); }
+.chips.three { grid-template-columns: repeat(3, 1fr); }
 .chips button { border: 1px solid var(--line); background: var(--card-2); border-radius: 9px; padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 .chips button:hover:not(:disabled) { color: var(--fg); border-color: #3a3a46; }
 .chips button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }

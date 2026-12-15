@@ -283,6 +283,12 @@
     S.title = info.stream.title || S.title;
     S.game = info.stream.game ? info.stream.game.name : S.game;
     S.samples.push({ t: Date.now(), v: info.stream.viewersCount });
+    if (S.followers != null) {
+      S.fol = S.fol || [];
+      const lastF = S.fol[S.fol.length - 1];
+      if (!lastF || lastF[1] !== S.followers || Date.now() - lastF[0] > 5 * MIN) S.fol.push([Date.now(), S.followers]);
+      if (S.fol.length > 1500) S.fol.splice(0, S.fol.length - 1500);
+    }
     if (S.samples.length > 2000) S.samples.splice(0, S.samples.length - 2000);
     update();
   }
@@ -471,6 +477,7 @@
     .pill:hover { background: #202027; }
     .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
     .pill.float { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2147483646; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+    .panel[hidden], [hidden] { display: none !important; }
     .panel { position: fixed; top: 64px; right: max(12px, min(360px, calc(100vw - 432px))); width: 420px; max-height: calc(100vh - 84px); display: flex; flex-direction: column;
       background: #0f0f12; color: #f4f4f6; border: 1px solid #2a2a32; border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.55);
       font: 13px/1.4 "Segoe UI", system-ui, sans-serif; z-index: 2147483647; overflow: hidden; }
@@ -574,6 +581,8 @@
       panelEl.addEventListener('change', onPanelInput);
       // Tasten nicht an Twitch weitergeben (sonst greifen Twitch-Kürzel beim Tippen in der Suche)
       for (const ev of ['keydown', 'keyup', 'keypress']) panelEl.addEventListener(ev, e => e.stopPropagation());
+      panelEl.addEventListener('keydown', e => { if (e.key === 'Escape') togglePanel(false); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && panelOpen && !e.defaultPrevented) togglePanel(false); });
       makeDraggable();
     }
     if (!panelHost.isConnected) document.documentElement.appendChild(panelHost);
@@ -603,6 +612,36 @@
     panelOpen = open == null ? !panelOpen : open;
     if (panelOpen) update(true); else render();
   }
+
+  /* ---------------- Zuschauerliste (nur wenn Twitch sie dir anzeigt, z. B. als Mod/Streamer) ---------------- */
+  // Liest die Namen aus der offenen Zuschauerliste der Seite – es werden keine geschützten Schnittstellen abgefragt.
+  const LIST_SEL = '.chat-viewers-list, [data-test-selector="chat-viewers-list"], [data-a-target="chat-viewers-list"], .chat-viewers__list, [class*="chat-viewers"], [class*="ViewerList"], [aria-label*="Chatters" i], [aria-label*="Zuschauer im Chat" i], [aria-label*="Users in Chat" i]';
+  const NAME_RE = /^[A-Za-z0-9_]{3,25}$/;
+  function scanViewerList() {
+    if (!S || !live || KICK) return;
+    const boxes = document.querySelectorAll(LIST_SEL);
+    if (!boxes.length) return;
+    const now = Date.now();
+    const found = new Set();
+    for (const box of boxes) {
+      for (const el of box.querySelectorAll('button, [role="listitem"], [data-username]')) {
+        const raw = (el.getAttribute('data-username') || el.textContent || '').trim();
+        if (!NAME_RE.test(raw)) continue;
+        found.add(raw.toLowerCase());
+      }
+    }
+    if (!found.size) return;
+    let added = 0;
+    for (const l of found) {
+      const u = S.users[l];
+      if (u) { u.inList = 1; continue; }
+      S.users[l] = { n: 0, last: 0, ts: [], seen: now, msgs: [], lurk: 1, inList: 1 };
+      added++;
+    }
+    S.viewerList = { seen: Math.max((S.viewerList && S.viewerList.seen) || 0, found.size), total: Object.values(S.users).filter(u => u.inList).length, at: now };
+    if (added) update(true);
+  }
+  setInterval(scanViewerList, 3000);
 
   function render() {
     const show = settings.botcheck && channel && live && S;
@@ -668,8 +707,14 @@
           <div class="k"><b>${fmtPct((P.empty || 0) / ld)}</b><small>leere Konten</small></div>
           <div class="k"><b>${fmtN(P.streamers)}</b><small>Streamer</small></div>
           <div class="k"><b>${fmtN(S.bans)}</b><small>Bans/Timeouts</small></div>
+          <div class="k"><b>${fmtN(st.lurkers || 0)}</b><small>stille Zuschauer</small></div>
+          <div class="k"><b>${st.followRate != null ? (st.followRate >= 0 ? '+' : '') + fmtN(st.followRate) : '–'}</b><small>Follower / Stunde</small></div>
         </div>`;
       const fo = S.room.followersOnly;
+      const vl = S.viewerList;
+      body += `<div class="card"><h3>Zuschauerliste</h3>${vl
+        ? `<div class="r"><span class="p" style="background:#202027">👁</span><span><b>${fmtN(vl.total)}</b> Konten aus der Zuschauerliste gelesen, davon <b>${fmtN(st.lurkers || 0)}</b> stille Zuschauer ohne Nachricht. Sie fließen in Alter, Bot-Wellen und Konten-Bewertung ein.</span></div>`
+        : `<div class="note">${KICK ? 'Kick zeigt keine öffentliche Zuschauerliste – analysiert werden alle, die chatten.' : 'Öffne in Twitch die Zuschauerliste (Chat › Symbol „Community“). Twitch zeigt sie vollständig nur Mods und dem Streamer – sobald sie offen ist, liest der Bot-Check die Namen mit und prüft auch stille Zuschauer.'}</div>`}</div>`;
       body += `<div class="card"><h3>Angemeldet &amp; Follower</h3>
           <div class="r"><span class="p" style="background:#202027">👤</span><span><b>${fmtN(st.chatters)}</b> Zuschauer sind sicher angemeldet (sie haben gechattet). Wie viele der übrigen ${fmtN(Math.max(0, st.viewers - st.chatters))} Zuschauer angemeldet sind, verrät ${PNAME} nicht öffentlich.</span></div>
           <div class="r"><span class="p" style="background:#202027">♥</span><span>${fo >= 0
@@ -743,6 +788,7 @@
     ['young', 'Neu < 30 T', u => u.c && Date.now() - u.c < 30 * DAY],
     ['empty', 'Leere Konten', u => u.av != null && BUBot.isEmpty(u, KICK)],
     ['subs', 'Abonnenten', u => u.sub],
+    ['lurk', 'Stille Zuschauer', u => u.lurk && !u.n],
     ['first', 'Erst-Chatter', u => u.first],
     ['streamers', 'Streamer', u => u.pa],
     ['regular', 'Stammchatter', (u, a, l) => known[l]],
@@ -811,7 +857,7 @@
       if (u.fs) icons.push(`<span class="ic fo" title="Folgt seit ${new Date(u.fs).toLocaleDateString('de-DE')}" style="color:#f472b6">♥</span>`);
       html += `<div class="arow${accOpen === l ? ' open' : ''}" data-acc="${esc(l)}">
           ${u.av ? `<img class="av" src="${esc(u.av)}" alt="" loading="lazy">` : '<span class="av"></span>'}
-          <div class="who"><b>${esc(u.dn || l)}</b><small>${u.c ? ageText(u.c) + ' alt' : u.gone ? 'gesperrt/gelöscht' : '…'} · ${fmtN(u.n)} Nachr.${u.av != null ? ' · ' + fmtN(u.fo) + ' Follower' : ''}</small></div>
+          <div class="who"><b>${esc(u.dn || l)}</b><small>${u.c ? ageText(u.c) + ' alt' : u.gone ? 'gesperrt/gelöscht' : '…'} · ${u.n ? fmtN(u.n) + ' Nachr.' : 'stiller Zuschauer'}${u.av != null ? ' · ' + fmtN(u.fo) + ' Follower' : ''}</small></div>
           <span class="icons">${icons.join('')}</span>
           <span class="sc" style="color:${scoreColor(a.score)};background:${scoreColor(a.score)}1f">${a.score}</span>
         </div>`;

@@ -1,6 +1,7 @@
 BROWSER UTILS - Anleitung (Brave / Chrome, Windows)
 ===================================================
-Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Bot-Check (Twitch + Kick)
+Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Bot-Check (Twitch + Kick),
+          YouTube-Sponsoren ueberspringen, Dislikes, Standbilder, A-B-Schleife
 
 1. ZIP entpacken an einen festen Ort, z. B. nach  Dokumente\Browser Utils
    (Danach den Ordner NICHT mehr verschieben - sonst install.bat erneut ausfuehren.)
@@ -22,7 +23,8 @@ Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild
 
 Benutzung - Klick aufs Icon, oben 4 Bereiche:
 - Audio:    Volume Booster bis 1000 % (nur dieser Tab) + "Andere Tabs stummschalten"
-- Video:    Geschwindigkeit 0,25x - 4x (auf der Seite: + / -) + Bild-in-Bild (auf der Seite: Alt+P)
+- Video:    Geschwindigkeit 0,25x - 4x (auf der Seite: + / -) + Bild-in-Bild (Alt+P)
+            + Standbild (Alt+S) + A-B-Schleife (Alt+L)
 - Download: Format + Qualitaet -> Herunterladen. "Nur Ausschnitt" fuer z. B. 1:20 bis 2:45.
             Bei Livestreams: "Aufnahme starten" -> spaeter "Stopp & Speichern".
             Zusaetzlich (abschaltbar) eine Leiste direkt unter dem Video.

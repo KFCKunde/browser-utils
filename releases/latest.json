@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.5.0",
-  "file": "releases/Browser-Utils-3.5.0.zip",
-  "sha256": "69775ca3106a7c2ef6eb3b55b046406c39387e3f63542273089074466720293b",
-  "size": 97438,
-  "date": "2026-12-10",
-  "notes": "- Bot-Check funktioniert jetzt auch auf Kick.com – mit Chat, Kontodaten, Verlauf und allen Tabs.\n- Kick: Für jeden Chatter sichtbar, seit wann er dem Kanal folgt; neue Filter „Folgt nicht“ und „Neu gefolgt“, Kick-Level und verlinkte Profile.\n- Erkennt Follow-Bots (folgen seit dem Tag der Kontoerstellung).\n- Weniger Fehlalarme: Konten mit Abo, Mod/VIP oder hohem Level zählen nicht mehr als Bot-Welle; Fan-Wellen (z. B. wenn ein Streamer die Plattform wechselt) werden als solche erkannt."
+  "version": "3.6.0",
+  "file": "releases/Browser-Utils-3.6.0.zip",
+  "sha256": "7712e9df9c95f2bd425c2cc05d11fea6db05cd76313e831b6d8b517f6ef57131",
+  "size": 107167,
+  "date": "2026-12-15",
+  "notes": "- Behoben: Das Bot-Check-Fenster ließ sich nicht mehr schließen. Jetzt per ✕ oder Esc.\n- Bot-Check liest die Twitch-Zuschauerliste mit, wenn du sie öffnest (Mods/Streamer), und prüft auch stille Zuschauer.\n- Bot-Check erkennt Follow-Bots (Follower-Zahl steigt ohne Raid sprunghaft) und zeigt Follower pro Stunde.\n- Neu: YouTube-Sponsoren automatisch überspringen (SponsorBlock) mit Markierungen in der Zeitleiste.\n- Neu: Dislikes auf YouTube anzeigen (Return YouTube Dislike), Shorts ausblenden.\n- Neu: Standbild in voller Auflösung (Alt+S) und A–B-Schleife (Alt+L).\n- Neu: Twitch-Kanalpunkte-Bonus automatisch einsammeln."
 }

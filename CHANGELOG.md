@@ -1,5 +1,14 @@
 # Änderungen
 
+## 3.6.0
+- Behoben: Das Bot-Check-Fenster ließ sich nicht mehr schließen. Jetzt per ✕ oder Esc.
+- Bot-Check liest die Twitch-Zuschauerliste mit, wenn du sie öffnest (Mods/Streamer), und prüft auch stille Zuschauer.
+- Bot-Check erkennt Follow-Bots (Follower-Zahl steigt ohne Raid sprunghaft) und zeigt Follower pro Stunde.
+- Neu: YouTube-Sponsoren automatisch überspringen (SponsorBlock) mit Markierungen in der Zeitleiste.
+- Neu: Dislikes auf YouTube anzeigen (Return YouTube Dislike), Shorts ausblenden.
+- Neu: Standbild in voller Auflösung (Alt+S) und A–B-Schleife (Alt+L).
+- Neu: Twitch-Kanalpunkte-Bonus automatisch einsammeln.
+
 ## 3.5.0
 - Bot-Check funktioniert jetzt auch auf Kick.com – mit Chat, Kontodaten, Verlauf und allen Tabs.
 - Kick: Für jeden Chatter sichtbar, seit wann er dem Kanal folgt; neue Filter „Folgt nicht“ und „Neu gefolgt“, Kick-Level und verlinkte Profile.

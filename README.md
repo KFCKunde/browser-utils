@@ -18,6 +18,14 @@ Danach kommen alle Updates automatisch.
 ## 🎬 Video
 - **Geschwindigkeit** 0,25× bis 4× für alle Videos im Tab, auf jeder Seite. Auf der Seite: **+** / **−**.
 - **Bild-in-Bild:** Video im schwebenden Fenster – auch auf Seiten, die das sonst verbieten. Auf der Seite: **Alt+P**.
+- **Standbild:** aktuelles Videobild in voller Auflösung als PNG speichern (Downloads/Browser Utils/Standbilder). Auf der Seite: **Alt+S**.
+- **A–B-Schleife:** einen Abschnitt endlos wiederholen. Auf der Seite: **Alt+L** (1× = A, 2× = B, 3× = aus).
+
+## ▶ YouTube & Twitch
+- **Sponsoren überspringen:** Werbe-, Eigenwerbungs- und Abo-Aufruf-Abschnitte werden automatisch übersprungen (Community-Daten von SponsorBlock, mit „Zurück“-Knopf). Alle Abschnitte sind farbig in der Zeitleiste markiert. Datenschutz: es werden nur 4 Zeichen eines Hashes der Video-ID gesendet.
+- **Dislikes anzeigen:** geschätzte Daumen-runter-Zahl am Dislike-Knopf (Return YouTube Dislike).
+- **Shorts ausblenden** (optional).
+- **Twitch-Kanalpunkte:** Bonus wird automatisch eingesammelt.
 
 ## ⬇ Download
 - MP4, WebM, MP3, M4A in Tief / Mittel / Hoch (360p / 720p / bis 4K bzw. 128 / 192 / 320 kbit/s).
@@ -37,9 +45,11 @@ Danach kommen alle Updates automatisch.
   - **Konten:** jedes Chat-Konto mit eigenem Bot-Wert, Suche, Filtern und Details (Alter, Follower, Abo-Monate, Bio, letzte Nachrichten)
   - **Bot-Wellen:** Erstellungsmonate der Konten mit Spitzen-Erkennung, Konten aus derselben Stunde, Stammchatter und Kanal-Hopper
   - **Kick:** zusätzlich, seit wann jeder Chatter dem Kanal folgt, Kick-Level und verlinkte Profile; erkennt Follow-Bots (folgen seit Kontoerstellung) und Fan-Wellen bei Plattformwechseln
+  - **Zuschauerliste:** Öffnest du in Twitch die Zuschauerliste (Mods/Streamer sehen sie vollständig), liest der Bot-Check die Namen mit und prüft auch stille Zuschauer, die nicht schreiben
+  - **Follow-Bots:** erkennt, wenn die Follower-Zahl ohne Raid sprunghaft steigt
   - **Statistik:** Anteil Abonnenten, Prime, Standard-Profilbilder, leere Konten; zeigt, ob alle Chatter folgen müssen
   Der Chat wird anonym mitgelesen (kein Login nötig), alle Daten bleiben lokal im Browser. Ergebnis ist ein Verdacht, kein Beweis.
-- **Einstellungen:** Download-Leiste an/aus, Leiste auf allen Seiten, Tastenkürzel an/aus, Bot-Check an/aus.
+- **Einstellungen:** Download-Leiste an/aus, Leiste auf allen Seiten, Tastenkürzel an/aus, Bot-Check an/aus, Sponsoren, Dislikes, Shorts, Kanalpunkte.
 
 Download, Live-Aufnahme und OCR brauchen das kleine Hilfsprogramm (yt-dlp + ffmpeg + Windows-OCR).
 Volume Booster, Geschwindigkeit, Bild-in-Bild, Stummschalten, Bilder und Bot-Check funktionieren auch ohne.

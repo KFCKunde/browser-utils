@@ -64,7 +64,9 @@
 
     // Chatter ohne bekannte Bots / Streamer
     const people = Object.entries(users).filter(([login, u]) => !u.bc && !isBotName(login));
-    stats.chatters = people.length;
+    // Stille Zuschauer aus der Zuschauerliste (n = 0) zählen nicht als Chatter
+    stats.chatters = people.filter(([, u]) => u.n > 0).length;
+    stats.lurkers = people.length - stats.chatters;
 
     /* ---------- 1. Chat-Beteiligung ---------- */
     if (chatMinutes >= 5 && samples.length >= 3) {
@@ -298,6 +300,33 @@
     }
     if (people.length >= 15 && P.subs / people.length >= 0.2) good.push(`${pct(P.subs / people.length)} der Chatter sind Abonnenten`);
 
+    /* ---------- 12. Follow-Bots: sprunghaft neue Follower ---------- */
+    const fol = (s.fol || []).slice(-600);
+    if (fol.length >= 2) {
+      stats.followGain = fol[fol.length - 1][1] - fol[0][1];
+      const hours = (fol[fol.length - 1][0] - fol[0][0]) / 3600e3;
+      stats.followRate = hours > 0.05 ? stats.followGain / hours : null;
+      const rates = [];
+      for (let i = 1; i < fol.length; i++) {
+        const dt = (fol[i][0] - fol[i - 1][0]) / MIN;
+        if (dt > 0 && dt <= 3) rates.push(Math.max(0, fol[i][1] - fol[i - 1][1]) / dt);
+      }
+      const typical = median(rates) || 0;
+      const spikes = [];
+      for (let i = 1; i < fol.length; i++) {
+        const dt = (fol[i][0] - fol[i - 1][0]) / MIN;
+        if (dt <= 0 || dt > 3) continue;
+        const d = fol[i][1] - fol[i - 1][1];
+        const raid = raids.some(r => r.t >= fol[i - 1][0] - 4 * MIN && r.t <= fol[i][0] + MIN);
+        if (!raid && d >= Math.max(40, typical * dt * 8 + 25)) spikes.push({ t: fol[i][0], d, dt });
+      }
+      stats.followSpikes = spikes;
+      if (spikes.length) {
+        const big = spikes.reduce((a, b) => b.d > a.d ? b : a);
+        reasons.push({ id: 'followbots', pts: Math.min(20, 10 * spikes.length), text: `${spikes.length}× sprunghaft viele neue Follower ohne Raid (größter: +${fmtN(big.d)} in ${Math.max(1, Math.round(big.dt))} min) – typisch für Follow-Bots` });
+      } else if (fol.length >= 30) good.push('Follower wachsen gleichmäßig');
+    }
+
     /* ---------- 11. Follows (nur Kick zeigt sie öffentlich) ---------- */
     if (kick) {
       const fl = loaded.filter(([, u]) => u.fs !== undefined);
@@ -317,7 +346,7 @@
     }
 
     // Mehrere Chatbot-Merkmale gleichzeitig verstärken sich
-    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty', 'spike', 'hour', 'follow'].includes(r.id)).length;
+    const chatSignals = reasons.filter(r => ['young', 'cluster', 'dup', 'generic', 'timing', 'empty', 'spike', 'hour', 'follow', 'followbots'].includes(r.id)).length;
     if (chatSignals >= 2) reasons.push({ id: 'combo', pts: chatSignals >= 3 ? 15 : 8, text: 'Mehrere Chatbot-Merkmale treten gemeinsam auf' });
 
     // Gesamtwert + Zuverlässigkeit
@@ -403,6 +432,7 @@
     if (u.mod) add(-50, 'Moderator');
     if (u.vip) add(-30, 'VIP');
     if (u.ret) add(-5, 'Wiederkehrender Chatter');
+    if (u.lurk && !u.n) add(0, 'Stiller Zuschauer (aus der Zuschauerliste)');
     if (extra.kick) {
       if (u.lvl >= 30) add(-12, `Kick-Level ${u.lvl}`);
       else if (u.lvl >= 10) add(-6, `Kick-Level ${u.lvl}`);

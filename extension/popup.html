@@ -76,6 +76,23 @@
       </div>
       <button class="btn" id="pipBtn">Starten</button>
     </section>
+
+    <section class="card row-card">
+      <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 012-2h2l1.5-2h5L16 6h2a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2V8z"/><circle cx="12" cy="12.5" r="3.5"/></svg></div>
+      <div class="grow">
+        <b>Standbild speichern</b>
+        <small id="shotInfo">Aktuelles Bild in voller Auflösung · <kbd>Alt</kbd>+<kbd>S</kbd></small>
+      </div>
+      <button class="btn" id="shotBtn">Foto</button>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>A–B-Schleife</h2><small class="img-hint" id="loopInfo"><kbd>Alt</kbd>+<kbd>L</kbd></small></div>
+      <div class="chips three" id="loopBtns">
+        <button data-loop="a">A setzen</button><button data-loop="b">B setzen</button><button data-loop="off">Aus</button>
+      </div>
+      <p class="note" id="loopNote">Wiederholt einen Abschnitt endlos – z. B. zum Lernen.</p>
+    </section>
   </main>
 
   <!-- ===================== Download ===================== -->
@@ -162,12 +179,32 @@
         <input type="checkbox" id="allSites"><i></i>
       </label>
       <label class="switch">
-        <span><b>Tastenkürzel auf Seiten</b><small><kbd>+</kbd> / <kbd>−</kbd> Tempo · <kbd>Alt</kbd>+<kbd>P</kbd> Bild-in-Bild</small></span>
+        <span><b>Tastenkürzel auf Seiten</b><small><kbd>+</kbd>/<kbd>−</kbd> Tempo · <kbd>Alt</kbd>+<kbd>P</kbd> Bild-in-Bild · <kbd>Alt</kbd>+<kbd>S</kbd> Foto · <kbd>Alt</kbd>+<kbd>L</kbd> Schleife</small></span>
         <input type="checkbox" id="shortcuts"><i></i>
       </label>
       <label class="switch">
         <span><b>Bot-Check auf Twitch &amp; Kick</b><small>Analysiert Zuschauer & Chat von Livestreams</small></span>
         <input type="checkbox" id="botcheck"><i></i>
+      </label>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><h2>YouTube &amp; Twitch</h2><small class="img-hint" id="xStats"></small></div>
+      <label class="switch">
+        <span><b>Sponsoren überspringen</b><small>Werbe-Abschnitte in YouTube-Videos (Community-Daten von SponsorBlock)</small></span>
+        <input type="checkbox" id="sponsorSkip"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Dislikes anzeigen</b><small>Geschätzte Daumen-runter-Zahl (Return YouTube Dislike)</small></span>
+        <input type="checkbox" id="dislikes"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Shorts ausblenden</b><small>Keine Shorts auf Startseite, Suche und Abos</small></span>
+        <input type="checkbox" id="hideShorts"><i></i>
+      </label>
+      <label class="switch">
+        <span><b>Twitch-Kanalpunkte einsammeln</b><small>Klickt den Bonus-Knopf automatisch</small></span>
+        <input type="checkbox" id="autoPoints"><i></i>
       </label>
     </section>
 

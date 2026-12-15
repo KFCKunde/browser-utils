@@ -36,6 +36,7 @@ async function init() {
   initMute();
   initSpeed();
   initPip();
+  initShotLoop();
   initDownload();
   initTools();
   initImages();
@@ -205,6 +206,57 @@ function initPip() {
       info.textContent = 'Auf dieser Seite nicht möglich';
     }
   });
+}
+
+/* ---------------- Standbild & A–B-Schleife ---------------- */
+
+async function runInVideoFrames(func, arg) {
+  let res = [];
+  for (const allFrames of [false, true]) {
+    const r = await chrome.scripting.executeScript({
+      target: allFrames ? { tabId: tab.id, allFrames: true } : { tabId: tab.id, frameIds: [0] },
+      func, args: [arg === undefined ? null : arg]
+    }).catch(() => []);
+    res = r.map(x => x.result).filter(Boolean);
+    if (res.some(x => x.ok)) break;
+  }
+  return res;
+}
+
+function renderLoop(st) {
+  const note = $('loopNote');
+  note.classList.remove('err');
+  if (!st || !st.ok) return;
+  if (st.af && st.bf) note.textContent = `Schleife läuft: ${st.af} – ${st.bf}`;
+  else if (st.af) note.textContent = `A bei ${st.af} – jetzt an der Endstelle „B setzen“`;
+  else note.textContent = 'Wiederholt einen Abschnitt endlos – z. B. zum Lernen.';
+  for (const b of document.querySelectorAll('#loopBtns button')) b.classList.toggle('on', (b.dataset.loop === 'a' && !!st.af) || (b.dataset.loop === 'b' && !!st.bf));
+}
+
+function initShotLoop() {
+  if (!isWeb) { $('shotBtn').disabled = true; for (const b of document.querySelectorAll('#loopBtns button')) b.disabled = true; return; }
+  $('shotBtn').addEventListener('click', async () => {
+    const info = $('shotInfo');
+    const res = await runInVideoFrames(() => window.__buScreenshot ? window.__buScreenshot() : { ok: false, error: 'noscript' });
+    const ok = res.find(r => r.ok);
+    info.classList.toggle('err', !ok);
+    if (ok) info.textContent = ok.w ? `Gespeichert (${ok.w}×${ok.h}) in Downloads/Browser Utils/Standbilder` : 'Gespeichert in Downloads/Browser Utils/Standbilder';
+    else {
+      const e = (res.find(r => r.error && r.error !== 'novideo') || res[0] || {}).error;
+      info.textContent = e === 'noscript' ? 'Seite einmal neu laden (F5)' : e === 'protected' ? 'Video ist geschützt' : e && e !== 'novideo' ? e : 'Kein Video gefunden';
+    }
+  });
+  runInVideoFrames(() => window.__buLoop ? window.__buLoop('state') : null).then(r => renderLoop(r.find(x => x.ok)));
+  for (const b of document.querySelectorAll('#loopBtns button')) {
+    b.addEventListener('click', async () => {
+      const res = await runInVideoFrames(cmd => window.__buLoop ? window.__buLoop(cmd) : { ok: false, error: 'noscript' }, b.dataset.loop);
+      const ok = res.find(r => r.ok);
+      if (ok) return renderLoop(ok);
+      const e = (res.find(r => r.error && r.error !== 'novideo') || res[0] || {}).error;
+      $('loopNote').classList.add('err');
+      $('loopNote').textContent = e === 'live' ? 'Bei Livestreams nicht möglich' : e === 'order' ? 'B muss nach A liegen' : e === 'noscript' ? 'Seite einmal neu laden (F5)' : 'Kein Video gefunden';
+    });
+  }
 }
 
 /* ---------------- Video Downloader ---------------- */
@@ -427,6 +479,16 @@ function initTools() {
   $('showBar').addEventListener('change', () => { BU.saveSettings({ showBar: $('showBar').checked }); sync(); });
   $('allSites').addEventListener('change', () => BU.saveSettings({ allSites: $('allSites').checked }));
   $('shortcuts').addEventListener('change', () => BU.saveSettings({ shortcuts: $('shortcuts').checked }));
+  for (const k of ['sponsorSkip', 'dislikes', 'hideShorts', 'autoPoints']) {
+    $(k).checked = settings[k];
+    $(k).addEventListener('change', () => BU.saveSettings({ [k]: $(k).checked }));
+  }
+  chrome.storage.local.get({ stats: {} }).then(({ stats }) => {
+    const parts = [];
+    if (stats.skippedSec) parts.push(`${Math.max(1, Math.round(stats.skippedSec / 60))} min übersprungen`);
+    if (stats.pointsClaimed) parts.push(`${stats.pointsClaimed} Boni`);
+    $('xStats').textContent = parts.join(' · ');
+  });
   $('botcheck').checked = settings.botcheck;
   $('botcheck').addEventListener('change', () => { BU.saveSettings({ botcheck: $('botcheck').checked }); setTimeout(initBotCheck, 1700); });
 

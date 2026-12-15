@@ -344,6 +344,78 @@ async function ocrCapture(tab, rect, dpr) {
   return hostRequest({ type: 'ocr', image: btoa(bin) }, 60000);
 }
 
+/* ---------------- Standbilder ---------------- */
+
+const shotName = n => 'Browser Utils/Standbilder/' + String(n || 'Standbild.png').replace(/[\\/:*?"<>|]+/g, ' ').trim();
+
+async function saveShot(dataUrl, name) {
+  if (!/^data:image\/(png|jpeg);base64,/.test(dataUrl || '')) return { ok: false, error: 'Ungültiges Bild' };
+  try {
+    const id = await chrome.downloads.download({ url: dataUrl, filename: shotName(name), conflictAction: 'uniquify', saveAs: false });
+    return { ok: true, id };
+  } catch (e) { return { ok: false, error: e.message || String(e) }; }
+}
+
+async function visibleShot(tab, rect, dpr, name) {
+  let dataUrl;
+  try { dataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'png' }); }
+  catch (e) { return { ok: false, error: 'Nicht erlaubt – bitte über das Browser-Utils-Menü auslösen.' }; }
+  const bmp = await createImageBitmap(await (await fetch(dataUrl)).blob());
+  const sx = Math.max(0, Math.round(rect.x * dpr)), sy = Math.max(0, Math.round(rect.y * dpr));
+  const sw = Math.min(bmp.width - sx, Math.round(rect.w * dpr)), sh = Math.min(bmp.height - sy, Math.round(rect.h * dpr));
+  if (sw < 4 || sh < 4) return { ok: false, error: 'Video ist nicht sichtbar' };
+  const canvas = new OffscreenCanvas(sw, sh);
+  canvas.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, sw, sh);
+  const bytes = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return saveShot('data:image/png;base64,' + btoa(bin), name);
+}
+
+/* ---------------- YouTube: Sponsoren & Dislikes (öffentliche Community-Datenbanken) ---------------- */
+
+const ytCache = new Map();
+async function cached(key, ttl, fn) {
+  const c = ytCache.get(key);
+  if (c && Date.now() - c.t < ttl) return c.v;
+  const v = await fn();
+  ytCache.set(key, { t: Date.now(), v });
+  if (ytCache.size > 300) ytCache.delete(ytCache.keys().next().value);
+  return v;
+}
+
+async function sponsorSegments(videoId) {
+  if (!/^[\w-]{11}$/.test(videoId || '')) return { ok: false };
+  return cached('sb:' + videoId, 30 * 60000, async () => {
+    // Datenschutz: nur die ersten 4 Zeichen des SHA-256-Hashes der Video-ID werden gesendet
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(videoId)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    const cats = encodeURIComponent(JSON.stringify(['sponsor', 'selfpromo', 'interaction', 'intro', 'outro', 'preview', 'music_offtopic']));
+    const r = await fetch(`https://sponsor.ajay.app/api/skipSegments/${hash.slice(0, 4)}?categories=${cats}`).catch(() => null);
+    if (!r || r.status === 404) return { ok: true, segments: [] };
+    if (!r.ok) return { ok: false };
+    const list = await r.json();
+    const hit = list.find(x => x.videoID === videoId);
+    const segments = hit ? hit.segments.filter(x => x.actionType === 'skip' || !x.actionType).map(x => ({ start: x.segment[0], end: x.segment[1], cat: x.category, uuid: x.UUID })) : [];
+    return { ok: true, segments };
+  });
+}
+
+async function dislikes(videoId) {
+  if (!/^[\w-]{11}$/.test(videoId || '')) return { ok: false };
+  return cached('rd:' + videoId, 10 * 60000, async () => {
+    const r = await fetch('https://returnyoutubedislikeapi.com/votes?videoId=' + videoId).catch(() => null);
+    if (!r || !r.ok) return { ok: false };
+    const j = await r.json();
+    return { ok: true, likes: j.likes, dislikes: j.dislikes, rating: j.rating };
+  });
+}
+
+async function addStat(key, n) {
+  const d = await chrome.storage.local.get({ stats: {} });
+  d.stats[key] = (d.stats[key] || 0) + (n || 1);
+  await chrome.storage.local.set({ stats: d.stats });
+}
+
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   await setMapEntry('speed', tabId, null);
 });
@@ -498,6 +570,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return chrome.tabs.sendMessage(tabId, { cmd: 'ocr:start' }, { frameId: 0 })
           .then(() => ({ ok: true }), () => ({ ok: false, error: 'Bitte Seite neu laden (F5) und nochmal versuchen.' }));
       case 'ocr:capture': return ocrCapture(sender.tab, msg.rect, msg.dpr || 1);
+
+      // Standbilder
+      case 'shot:save': return saveShot(msg.dataUrl, msg.name);
+      case 'shot:visible': return visibleShot(sender.tab, msg.rect, msg.dpr || 1, msg.name);
+
+      // YouTube & Twitch-Extras
+      case 'yt:segments': return sponsorSegments(msg.videoId);
+      case 'yt:dislikes': return dislikes(msg.videoId);
+      case 'stat:add': await addStat(msg.key, msg.n); return { ok: true };
       case 'reveal': return hostRequest({ type: 'reveal', file: msg.file });
       case 'openFolder': return hostRequest({ type: 'openFolder' });
       case 'status': return hostRequest({ type: 'ping' });
