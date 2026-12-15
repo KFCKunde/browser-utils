@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Browser Utils",
-  "version": "3.6.0",
-  "description": "Volume Booster, Tempo, Standbilder, A–B-Schleife, YouTube-Sponsoren überspringen, Bot-Check für Twitch & Kick, Video-Downloader.",
+  "version": "3.7.0",
+  "description": "Werbeblocker, Volume Booster, Tempo, Standbilder, YouTube-Sponsoren überspringen, Bot-Check für Twitch & Kick, Video-Downloader.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt2ufsy0c91JkiOgWxOqyIaw699fiv864+XAGnUwoyJv4CzAw5GvaKpy2dBnATmDu0wJPgL+b7zKWK83v6rfiPWtGvZ2ppIdCOmeDItycrX0ZJxgFipVG3pDVoFBi2wLLws1GJbooLH9o74elE6iz3iuQQKW0aABVnUOV44vOZ8eXLzvo0qeACI51GfHDbjtKmtZoq3BvYgVEOwKBowphtviIbV4LT4D9cdWq/VSJOIKMcFr6z6x+SfnHmyXvMIF6CXyJC9MzTn/TWPMflmZdbubiX4xTAx4GOFg8HL2E2oi/cuMR5uG+ToDq7NcLVt32+czTpD0s7WFjX25EVoJ6NQIDAQAB",
   "permissions": [
     "nativeMessaging",
@@ -13,7 +13,8 @@
     "activeTab",
     "scripting",
     "downloads",
-    "alarms"
+    "alarms",
+    "declarativeNetRequest"
   ],
   "background": {
     "service_worker": "background.js"
@@ -45,6 +46,16 @@
       ],
       "all_frames": true,
       "match_about_blank": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "adblock.js"
+      ],
+      "all_frames": true,
       "run_at": "document_start"
     },
     {
@@ -96,5 +107,14 @@
   "host_permissions": [
     "https://sponsor.ajay.app/*",
     "https://returnyoutubedislikeapi.com/*"
-  ]
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "ads",
+        "enabled": true,
+        "path": "rules/ads.json"
+      }
+    ]
+  }
 }

@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.7.0
+- Neu: Werbeblocker (Tools-Tab). Sperrt Werbe- und Tracker-Netzwerke, blendet Werbeflächen aus und überspringt YouTube-Werbung.
+- Pro Seite „Einmal erlauben“ (nur dieser Tab) oder „Immer erlauben“, Liste der erlaubten Seiten mit Entfernen-Knopf, Hauptschalter für alles.
+
 ## 3.6.0
 - Behoben: Das Bot-Check-Fenster ließ sich nicht mehr schließen. Jetzt per ✕ oder Esc.
 - Bot-Check liest die Twitch-Zuschauerliste mit, wenn du sie öffnest (Mods/Streamer), und prüft auch stille Zuschauer.

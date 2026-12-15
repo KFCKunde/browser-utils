@@ -493,6 +493,69 @@ function initTools() {
   $('botcheck').addEventListener('change', () => { BU.saveSettings({ botcheck: $('botcheck').checked }); setTimeout(initBotCheck, 1700); });
 
   initBotCheck();
+  initAdblock();
+}
+
+/* ---------------- Werbeblocker ---------------- */
+
+function renderAdblock(st) {
+  if (!st) return;
+  $('adblock').checked = st.enabled;
+  const box = $('adSiteBox');
+  box.hidden = !st.enabled || !st.site;
+  if (!box.hidden) {
+    $('adSite').textContent = st.site;
+    const info = $('adInfo');
+    info.className = st.allowed ? 'warn' : 'ok';
+    info.textContent = st.allowed === 'always' ? 'Werbung hier immer erlaubt'
+      : st.allowed === 'tab' ? 'Werbung in diesem Tab erlaubt (bis du ihn schließt)'
+      : st.blocked ? `Blockiert · ${st.blocked} Werbe-/Tracker-Anfragen auf dieser Seite` : 'Blockiert';
+    const btns = $('adBtns');
+    btns.textContent = '';
+    const add = (label, cmd, mode) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', async () => { renderAdblock(await chrome.runtime.sendMessage({ cmd, mode, tabId: tab.id })); });
+      btns.appendChild(b);
+    };
+    if (!st.allowed) { add('Einmal erlauben', 'ad:allow', 'tab'); add('Immer erlauben', 'ad:allow', 'always'); }
+    else if (st.allowed === 'tab') { add('Wieder blockieren', 'ad:block'); add('Immer erlauben', 'ad:allow', 'always'); }
+    else add('Wieder blockieren', 'ad:block');
+    btns.className = 'chips ' + (btns.children.length > 1 ? 'two' : 'one');
+  }
+  $('adListBox').hidden = !st.list.length;
+  $('adCount').textContent = st.list.length;
+  const list = $('adList');
+  list.textContent = '';
+  for (const d of st.list) {
+    const row = document.createElement('div');
+    const name = document.createElement('span');
+    name.textContent = d;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.title = 'Wieder blockieren';
+    x.textContent = '×';
+    x.addEventListener('click', async () => {
+      const here = st.site && (st.site === d || st.site.endsWith('.' + d));
+      renderAdblock(await chrome.runtime.sendMessage({ cmd: 'ad:unlist', site: d, tabId: tab && tab.id, reload: here }));
+    });
+    row.append(name, x);
+    list.appendChild(row);
+  }
+}
+
+async function initAdblock() {
+  const load = async () => renderAdblock(await chrome.runtime.sendMessage({ cmd: 'ad:state', tabId: tab && isWeb ? tab.id : undefined }).catch(() => null));
+  $('adblock').addEventListener('change', async () => {
+    await chrome.storage.sync.set({ adblock: $('adblock').checked });
+    if (tab && isWeb) chrome.tabs.reload(tab.id).catch(() => {});
+    setTimeout(load, 300);
+  });
+  chrome.storage.local.get({ stats: {} }).then(({ stats }) => {
+    if (stats.adsSkipped) $('adStats').textContent = `${stats.adsSkipped} YouTube-Werbungen übersprungen`;
+  });
+  load();
 }
 
 /* ---------------- Bot-Check (Twitch + Kick) ---------------- */

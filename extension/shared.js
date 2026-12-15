@@ -18,7 +18,7 @@ var BU = (typeof BU !== 'undefined') ? BU : {
       { value: 'high', label: 'Hoch', hint: '320 kbit/s' }
     ]
   },
-  DEFAULTS: { format: 'mp4', quality: 'high', showBar: true, allSites: false, shortcuts: true, botcheck: true, autoUpdate: true, popupTab: 'audio', sponsorSkip: true, dislikes: true, hideShorts: false, autoPoints: true },
+  DEFAULTS: { format: 'mp4', quality: 'high', showBar: true, allSites: false, shortcuts: true, botcheck: true, autoUpdate: true, popupTab: 'audio', sponsorSkip: true, dislikes: true, hideShorts: false, autoPoints: true, adblock: true },
 
   // 75 -> "1:15", 3725 -> "1:02:05"
   fmtTime(sec) {

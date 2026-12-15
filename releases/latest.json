@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.6.0",
-  "file": "releases/Browser-Utils-3.6.0.zip",
-  "sha256": "7712e9df9c95f2bd425c2cc05d11fea6db05cd76313e831b6d8b517f6ef57131",
-  "size": 107167,
+  "version": "3.7.0",
+  "file": "releases/Browser-Utils-3.7.0.zip",
+  "sha256": "9efca7de5d113959a302c704de1ddf699aeb797e32b10c5a55dde824ac10f8dc",
+  "size": 112872,
   "date": "2026-12-15",
-  "notes": "- Behoben: Das Bot-Check-Fenster ließ sich nicht mehr schließen. Jetzt per ✕ oder Esc.\n- Bot-Check liest die Twitch-Zuschauerliste mit, wenn du sie öffnest (Mods/Streamer), und prüft auch stille Zuschauer.\n- Bot-Check erkennt Follow-Bots (Follower-Zahl steigt ohne Raid sprunghaft) und zeigt Follower pro Stunde.\n- Neu: YouTube-Sponsoren automatisch überspringen (SponsorBlock) mit Markierungen in der Zeitleiste.\n- Neu: Dislikes auf YouTube anzeigen (Return YouTube Dislike), Shorts ausblenden.\n- Neu: Standbild in voller Auflösung (Alt+S) und A–B-Schleife (Alt+L).\n- Neu: Twitch-Kanalpunkte-Bonus automatisch einsammeln."
+  "notes": "- Neu: Werbeblocker (Tools-Tab). Sperrt Werbe- und Tracker-Netzwerke, blendet Werbeflächen aus und überspringt YouTube-Werbung.\n- Pro Seite „Einmal erlauben“ (nur dieser Tab) oder „Immer erlauben“, Liste der erlaubten Seiten mit Entfernen-Knopf, Hauptschalter für alles."
 }

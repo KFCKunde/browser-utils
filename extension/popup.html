@@ -150,6 +150,19 @@
 
   <!-- ===================== Tools ===================== -->
   <main class="panel" id="panel-tools" role="tabpanel" hidden>
+    <section class="card" id="adCard">
+      <div class="card-head"><h2>Werbeblocker</h2><small class="img-hint" id="adStats"></small></div>
+      <label class="switch">
+        <span><b>Werbung blockieren</b><small>Werbung &amp; Tracker auf allen Seiten, YouTube-Werbung wird übersprungen</small></span>
+        <input type="checkbox" id="adblock"><i></i>
+      </label>
+      <div id="adSiteBox" hidden>
+        <div class="ad-site"><b id="adSite"></b><small id="adInfo"></small></div>
+        <div class="chips two" id="adBtns"></div>
+      </div>
+      <details class="ad-list" id="adListBox" hidden><summary>Immer erlaubte Seiten (<span id="adCount">0</span>)</summary><div id="adList"></div></details>
+    </section>
+
     <section class="card row-card">
       <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z"/></svg></div>
       <div class="grow">

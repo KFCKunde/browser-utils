@@ -35,6 +35,7 @@ Danach kommen alle Updates automatisch.
 - Gespeichert wird in `Downloads\Video Downloader`.
 
 ## 🧰 Tools
+- **Werbeblocker:** sperrt Anfragen an über 120 große Werbe- und Tracking-Netzwerke, blendet leere Werbeflächen aus und spult YouTube-Werbung vor bzw. klickt „Überspringen“. Pro Seite: **Einmal erlauben** (nur dieser Tab, bis du ihn schließt) oder **Immer erlauben**; erlaubte Seiten lassen sich in der Liste wieder entfernen. Ganz abschaltbar über den Schalter. Läuft komplett im Browser, es wird nichts nach außen gesendet.
 - **Text aus Bild (OCR):** Bereich auf der Seite aufziehen → Text wird erkannt und in die Zwischenablage kopiert.
   Nutzt die in Windows eingebaute Texterkennung (Deutsch, Englisch, … je nach installierten Sprachen).
 - **Bot-Check (Twitch & Kick):** Auf Twitch- und Kick-Livestreams erscheint neben der Zuschauerzahl bzw. dem Folgen-Knopf ein Schild mit einer Verdachtsstufe von 0–100. Ein Klick öffnet die Analyse:

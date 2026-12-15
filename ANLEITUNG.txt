@@ -1,6 +1,6 @@
 BROWSER UTILS - Anleitung (Brave / Chrome, Windows)
 ===================================================
-Enthaelt: Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Bot-Check (Twitch + Kick),
+Enthaelt: Werbeblocker, Volume Booster, Video-Tools, Video- und Bild-Downloader, Text aus Bild, Bot-Check (Twitch + Kick),
           YouTube-Sponsoren ueberspringen, Dislikes, Standbilder, A-B-Schleife
 
 1. ZIP entpacken an einen festen Ort, z. B. nach  Dokumente\Browser Utils

@@ -421,6 +421,109 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 });
 
 /* =====================================================================
+ * Werbeblocker: Sperrliste (rules/ads.json) + Ausnahmen
+ *  - dauerhaft: storage.local adAllow = ['seite.de', …] -> dynamische Regeln
+ *  - einmal:    nur in diesem Tab, bis er geschlossen wird -> Sitzungsregel mit tabIds
+ * ===================================================================== */
+
+const DNR = chrome.declarativeNetRequest;
+const AD_ALLOW_BASE = 1000; // IDs der dynamischen Erlauben-Regeln
+
+function siteOf(url) {
+  try {
+    const u = new URL(url);
+    return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '').toLowerCase() : null;
+  } catch (e) { return null; }
+}
+const coversSite = (d, site) => site === d || site.endsWith('.' + d);
+
+async function adEnabled() {
+  const s = await chrome.storage.sync.get({ adblock: true }).catch(() => ({ adblock: true }));
+  return s.adblock !== false;
+}
+async function adAllowList() { return (await chrome.storage.local.get({ adAllow: [] })).adAllow; }
+async function adTabs() { return (await chrome.storage.session.get({ adTabs: {} })).adTabs; }
+
+async function syncAdRuleset() {
+  const on = await adEnabled();
+  await DNR.updateEnabledRulesets(on ? { enableRulesetIds: ['ads'] } : { disableRulesetIds: ['ads'] }).catch(() => {});
+}
+
+const allowRule = (id, site, tabId) => ({
+  id, priority: 2, action: { type: 'allowAllRequests' },
+  condition: Object.assign({ requestDomains: [site], resourceTypes: ['main_frame', 'sub_frame'] }, tabId != null ? { tabIds: [tabId] } : {})
+});
+
+async function setAdAllowList(list) {
+  list = [...new Set(list)].sort();
+  await chrome.storage.local.set({ adAllow: list });
+  const old = (await DNR.getDynamicRules()).filter(r => r.id >= AD_ALLOW_BASE).map(r => r.id);
+  await DNR.updateDynamicRules({ removeRuleIds: old, addRules: list.map((d, i) => allowRule(AD_ALLOW_BASE + i, d)) });
+  return list;
+}
+
+async function setAdTab(tabId, site) {
+  const t = await adTabs();
+  if (site) t[tabId] = site; else delete t[tabId];
+  await chrome.storage.session.set({ adTabs: t });
+  await DNR.updateSessionRules({ removeRuleIds: [tabId + 1], addRules: site ? [allowRule(tabId + 1, site, tabId)] : [] }).catch(() => {});
+}
+
+// Ist Werbung auf dieser Seite in diesem Tab erlaubt? 'always' | 'tab' | null
+async function adAllowed(site, tabId) {
+  if (!site) return null;
+  if ((await adAllowList()).some(d => coversSite(d, site))) return 'always';
+  const t = (await adTabs())[tabId];
+  return t && coversSite(t, site) ? 'tab' : null;
+}
+
+async function adState(tab) {
+  const site = siteOf(tab && tab.url);
+  const st = { enabled: await adEnabled(), site, allowed: await adAllowed(site, tab && tab.id), list: await adAllowList(), blocked: null };
+  try {
+    const m = await DNR.getMatchedRules({ tabId: tab.id });
+    st.blocked = m.rulesMatchedInfo.filter(r => r.rule.rulesetId === 'ads').length;
+  } catch (e) { /* nur mit Zugriff auf den aktiven Tab */ }
+  return st;
+}
+
+chrome.storage.onChanged.addListener((c, area) => { if (area === 'sync' && c.adblock) syncAdRuleset(); });
+chrome.runtime.onInstalled.addListener(syncAdRuleset);
+chrome.runtime.onStartup.addListener(syncAdRuleset);
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  if ((await adTabs())[tabId]) await setAdTab(tabId, null);
+});
+
+async function adCommand(msg, sender) {
+  const tab = sender.tab || (msg.tabId != null ? await chrome.tabs.get(msg.tabId).catch(() => null) : null);
+  switch (msg.cmd) {
+    case 'ad:check': // Content-Script: Platzhalter ausblenden?
+      return { on: !!tab && await adEnabled() && !(await adAllowed(siteOf(tab.url), tab.id)) };
+    case 'ad:state':
+      return adState(tab);
+    case 'ad:allow': {
+      const site = siteOf(tab && tab.url);
+      if (!site) return { error: 'nosite' };
+      if (msg.mode === 'always') await setAdAllowList([...(await adAllowList()), site]);
+      else await setAdTab(tab.id, site);
+      break;
+    }
+    case 'ad:block': { // Ausnahme für die aktuelle Seite aufheben
+      const site = siteOf(tab && tab.url);
+      if (site) await setAdAllowList((await adAllowList()).filter(d => !coversSite(d, site)));
+      if (tab) await setAdTab(tab.id, null);
+      break;
+    }
+    case 'ad:unlist':
+      await setAdAllowList((await adAllowList()).filter(d => d !== msg.site));
+      if (!msg.reload) return adState(tab);
+      break;
+  }
+  if (tab && msg.reload !== false) chrome.tabs.reload(tab.id).catch(() => {});
+  return adState(tab);
+}
+
+/* =====================================================================
  * Updates aus GitHub (geprüft und installiert vom Hilfsprogramm – nur signierte Pakete)
  * ===================================================================== */
 
@@ -579,6 +682,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'yt:segments': return sponsorSegments(msg.videoId);
       case 'yt:dislikes': return dislikes(msg.videoId);
       case 'stat:add': await addStat(msg.key, msg.n); return { ok: true };
+      // Werbeblocker
+      case 'ad:check': case 'ad:state': case 'ad:allow': case 'ad:block': case 'ad:unlist':
+        return adCommand(msg, sender);
       case 'reveal': return hostRequest({ type: 'reveal', file: msg.file });
       case 'openFolder': return hostRequest({ type: 'openFolder' });
       case 'status': return hostRequest({ type: 'ping' });

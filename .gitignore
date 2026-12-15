@@ -21,3 +21,4 @@ dist/
 node_modules/
 Thumbs.db
 desktop.ini
+extension/_metadata/
