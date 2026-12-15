@@ -553,7 +553,10 @@ async function initAdblock() {
     setTimeout(load, 300);
   });
   chrome.storage.local.get({ stats: {} }).then(({ stats }) => {
-    if (stats.adsSkipped) $('adStats').textContent = `${stats.adsSkipped} YouTube-Werbungen übersprungen`;
+    const p = [];
+    if (stats.adsSkipped) p.push(`${stats.adsSkipped}× YouTube`);
+    if (stats.twitchAds) p.push(`${stats.twitchAds}× Twitch`);
+    if (p.length) $('adStats').textContent = 'Werbung weg: ' + p.join(' · ');
   });
   load();
 }

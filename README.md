@@ -35,7 +35,7 @@ Danach kommen alle Updates automatisch.
 - Gespeichert wird in `Downloads\Video Downloader`.
 
 ## 🧰 Tools
-- **Werbeblocker:** sperrt Anfragen an über 120 große Werbe- und Tracking-Netzwerke, blendet leere Werbeflächen aus und spult YouTube-Werbung vor bzw. klickt „Überspringen“. Pro Seite: **Einmal erlauben** (nur dieser Tab, bis du ihn schließt) oder **Immer erlauben**; erlaubte Seiten lassen sich in der Liste wieder entfernen. Ganz abschaltbar über den Schalter. Läuft komplett im Browser, es wird nichts nach außen gesendet.
+- **Werbeblocker:** nutzt die bekannten Filterlisten **EasyList, EasyList Germany und EasyPrivacy** (wie uBlock Origin / Adblock Plus) plus eine eigene Liste: rund 15.000 Sperrregeln gegen Werbe- und Tracking-Server und über 14.000 Regeln, die Werbeflächen ausblenden – auf allen Seiten, inkl. gesponserter Google-Suchergebnisse. **YouTube:** Werbung wird vorgespult bzw. übersprungen. **Twitch:** Banner-/Overlay-Werbung wird ausgeblendet; Werbung, die Twitch direkt in den Stream einbaut, wird stumm geschaltet und verdeckt, bis der Stream weiterläuft. Pro Seite: **Einmal erlauben** (nur dieser Tab, bis du ihn schließt) oder **Immer erlauben**; erlaubte Seiten lassen sich in der Liste wieder entfernen. Ganz abschaltbar über den Schalter. Läuft komplett im Browser, es wird nichts nach außen gesendet.
 - **Text aus Bild (OCR):** Bereich auf der Seite aufziehen → Text wird erkannt und in die Zwischenablage kopiert.
   Nutzt die in Windows eingebaute Texterkennung (Deutsch, Englisch, … je nach installierten Sprachen).
 - **Bot-Check (Twitch & Kick):** Auf Twitch- und Kick-Livestreams erscheint neben der Zuschauerzahl bzw. dem Folgen-Knopf ein Schild mit einer Verdachtsstufe von 0–100. Ein Klick öffnet die Analyse:
@@ -75,6 +75,8 @@ Volume Booster, Geschwindigkeit, Bild-in-Bild, Stummschalten, Bilder und Bot-Che
 - Log: `native-host\host.log` · Entfernen: `uninstall.bat` + Erweiterung im Browser entfernen.
 
 ## Für Entwickler: neue Version veröffentlichen
+Vorher die Filterlisten aktualisieren: `node tools/adrules.js` (lädt EasyList & Co. und wandelt sie um).
+
 1. Version in `extension/manifest.json` erhöhen und einen Abschnitt in `CHANGELOG.md` schreiben.
 2. `node tools/release.js` – baut `releases/Browser-Utils-<version>.zip`, prüft es auf persönliche Daten und signiert es.
 3. `git add -A`, `git commit`, `git push` – fertig, alle Installationen holen sich das Update.

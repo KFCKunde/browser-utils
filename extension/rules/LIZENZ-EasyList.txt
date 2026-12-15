@@ -1,0 +1,4 @@
+Die Dateien easylist.json, easyprivacy.json und cosmetic.json sind aus EasyList, EasyList Germany und EasyPrivacy
+(https://easylist.to, Stand 202612152336) umgewandelt.
+Diese Listen stehen unter GPLv3 (https://www.gnu.org/licenses/gpl-3.0.html) bzw. CC BY-SA 3.0
+(https://creativecommons.org/licenses/by-sa/3.0/). Urheber: The EasyList authors (https://easylist.to).

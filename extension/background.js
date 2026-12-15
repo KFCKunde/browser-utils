@@ -446,11 +446,12 @@ async function adTabs() { return (await chrome.storage.session.get({ adTabs: {} 
 
 async function syncAdRuleset() {
   const on = await adEnabled();
-  await DNR.updateEnabledRulesets(on ? { enableRulesetIds: ['ads'] } : { disableRulesetIds: ['ads'] }).catch(() => {});
+  const ids = ['ads', 'easylist', 'easyprivacy'];
+  await DNR.updateEnabledRulesets(on ? { enableRulesetIds: ids } : { disableRulesetIds: ids }).catch(() => {});
 }
 
 const allowRule = (id, site, tabId) => ({
-  id, priority: 2, action: { type: 'allowAllRequests' },
+  id, priority: 100, action: { type: 'allowAllRequests' },
   condition: Object.assign({ requestDomains: [site], resourceTypes: ['main_frame', 'sub_frame'] }, tabId != null ? { tabIds: [tabId] } : {})
 });
 
@@ -477,12 +478,47 @@ async function adAllowed(site, tabId) {
   return t && coversSite(t, site) ? 'tab' : null;
 }
 
+// Element-Verstecken aus EasyList (rules/cosmetic.json): allgemeine + seitenbezogene Selektoren
+let cosmeticData = null, genericCss = null;
+async function cosmeticDb() {
+  if (!cosmeticData) {
+    cosmeticData = await (await fetch(chrome.runtime.getURL('rules/cosmetic.json'))).json();
+    for (const k of ['generichide', 'elemhide']) cosmeticData[k] = new Set(cosmeticData[k]);
+  }
+  return cosmeticData;
+}
+// a.b.example.de -> a.b.example.de, b.example.de, example.de, … + Platzhalter wie example.*
+function hostKeys(host) {
+  const parts = host.split('.'), keys = [];
+  for (let i = 0; i < parts.length - 1; i++) {
+    const s = parts.slice(i);
+    keys.push(s.join('.'));
+    for (let k = 1; k <= 2 && s.length - k >= 1; k++) keys.push(s.slice(0, s.length - k).join('.') + '.*');
+  }
+  return keys;
+}
+const ruleOf = sel => sel + '{display:none!important}';
+async function cosmeticCss(host, withGeneric) {
+  const db = await cosmeticDb();
+  if (!host) return '';
+  const keys = hostKeys(host);
+  if (keys.some(k => db.elemhide.has(k))) return '';
+  const unhide = new Set(keys.flatMap(k => db.unhide[k] || []));
+  const own = keys.flatMap(k => db.hide[k] || []).filter(x => !unhide.has(x));
+  let css = own.map(ruleOf).join('\n');
+  if (withGeneric && !keys.some(k => db.generichide.has(k))) {
+    if (!unhide.size) css += '\n' + (genericCss = genericCss || db.generic.map(ruleOf).join('\n'));
+    else css += '\n' + db.generic.filter(x => !unhide.has(x)).map(ruleOf).join('\n');
+  }
+  return css;
+}
+
 async function adState(tab) {
   const site = siteOf(tab && tab.url);
   const st = { enabled: await adEnabled(), site, allowed: await adAllowed(site, tab && tab.id), list: await adAllowList(), blocked: null };
   try {
     const m = await DNR.getMatchedRules({ tabId: tab.id });
-    st.blocked = m.rulesMatchedInfo.filter(r => r.rule.rulesetId === 'ads').length;
+    st.blocked = m.rulesMatchedInfo.filter(r => r.rule.rulesetId !== '_dynamic' && r.rule.rulesetId !== '_session').length;
   } catch (e) { /* nur mit Zugriff auf den aktiven Tab */ }
   return st;
 }
@@ -497,8 +533,10 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 async function adCommand(msg, sender) {
   const tab = sender.tab || (msg.tabId != null ? await chrome.tabs.get(msg.tabId).catch(() => null) : null);
   switch (msg.cmd) {
-    case 'ad:check': // Content-Script: Platzhalter ausblenden?
-      return { on: !!tab && await adEnabled() && !(await adAllowed(siteOf(tab.url), tab.id)) };
+    case 'ad:check': { // Content-Script: welche Werbeflächen ausblenden?
+      const on = !!tab && await adEnabled() && !(await adAllowed(siteOf(tab.url), tab.id));
+      return { on, css: on ? await cosmeticCss(siteOf(sender.url) || siteOf(tab.url), sender.frameId === 0) : '' };
+    }
     case 'ad:state':
       return adState(tab);
     case 'ad:allow': {
