@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.8.0",
-  "file": "releases/Browser-Utils-3.8.0.zip",
-  "sha256": "b45495a4296ac5f8b77641d0346bb72660f972273817bbe74ed210d59bc01969",
-  "size": 1436301,
-  "date": "2026-12-15",
-  "notes": "- Werbeblocker nutzt jetzt EasyList, EasyList Germany und EasyPrivacy: ~15.000 Sperrregeln und über 14.000 Ausblend-Regeln für alle Seiten.\n- Gesponserte Google-Suchergebnisse werden ausgeblendet.\n- Twitch: Werbebanner ausgeblendet, Stream-Werbung wird stumm geschaltet und verdeckt."
+  "version": "3.9.0",
+  "file": "releases/Browser-Utils-3.9.0.zip",
+  "sha256": "31d07c3f7ef89457c94af01ff4fab6c00ab8b19b11273a27f46a1ace7450cdf7",
+  "size": 1440721,
+  "date": "2026-12-16",
+  "notes": "- Neu (experimentell): Twitch-Stream-Werbung wird gegen einen werbefreien Ersatz-Stream in gleicher Qualität getauscht. Anonym, ohne Twitch-Anmeldung. Fällt der Tausch aus, wird die Werbung wie bisher stumm geschaltet und verdeckt.\n- Schalter dafür im Werbeblocker: „Twitch: werbefreier Ersatz-Stream“."
 }

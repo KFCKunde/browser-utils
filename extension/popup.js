@@ -501,6 +501,7 @@ function initTools() {
 function renderAdblock(st) {
   if (!st) return;
   $('adblock').checked = st.enabled;
+  $('twitchSwapRow').classList.toggle('disabled', !st.enabled);
   const box = $('adSiteBox');
   box.hidden = !st.enabled || !st.site;
   if (!box.hidden) {
@@ -547,6 +548,11 @@ function renderAdblock(st) {
 
 async function initAdblock() {
   const load = async () => renderAdblock(await chrome.runtime.sendMessage({ cmd: 'ad:state', tabId: tab && isWeb ? tab.id : undefined }).catch(() => null));
+  chrome.storage.sync.get({ twitchSwap: true }).then(s => { $('twitchSwap').checked = s.twitchSwap !== false; });
+  $('twitchSwap').addEventListener('change', () => {
+    chrome.storage.sync.set({ twitchSwap: $('twitchSwap').checked });
+    if (tab && isWeb && /(^|\.)twitch\.tv$/.test(new URL(tab.url).hostname)) chrome.tabs.reload(tab.id).catch(() => {});
+  });
   $('adblock').addEventListener('change', async () => {
     await chrome.storage.sync.set({ adblock: $('adblock').checked });
     if (tab && isWeb) chrome.tabs.reload(tab.id).catch(() => {});
@@ -555,7 +561,7 @@ async function initAdblock() {
   chrome.storage.local.get({ stats: {} }).then(({ stats }) => {
     const p = [];
     if (stats.adsSkipped) p.push(`${stats.adsSkipped}× YouTube`);
-    if (stats.twitchAds) p.push(`${stats.twitchAds}× Twitch`);
+    if (stats.twitchAds || stats.twitchSwaps) p.push(`${(stats.twitchAds || 0) + (stats.twitchSwaps || 0)}× Twitch`);
     if (p.length) $('adStats').textContent = 'Werbung weg: ' + p.join(' · ');
   });
   load();

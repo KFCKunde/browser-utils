@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.9.0
+- Neu (experimentell): Twitch-Stream-Werbung wird gegen einen werbefreien Ersatz-Stream in gleicher Qualität getauscht. Anonym, ohne Twitch-Anmeldung. Fällt der Tausch aus, wird die Werbung wie bisher stumm geschaltet und verdeckt.
+- Schalter dafür im Werbeblocker: „Twitch: werbefreier Ersatz-Stream“.
+
 ## 3.8.0
 - Werbeblocker nutzt jetzt EasyList, EasyList Germany und EasyPrivacy: ~15.000 Sperrregeln und über 14.000 Ausblend-Regeln für alle Seiten.
 - Gesponserte Google-Suchergebnisse werden ausgeblendet.

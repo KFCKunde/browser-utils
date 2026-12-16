@@ -52,7 +52,7 @@
 
   function check() {
     try {
-      chrome.runtime.sendMessage({ cmd: 'ad:check' }, r => { void chrome.runtime.lastError; on = !!(r && r.on); if (styleEl && css !== ((r && r.css) || '')) { styleEl.remove(); styleEl = null; } css = (r && r.css) || ''; apply(); });
+      chrome.runtime.sendMessage({ cmd: 'ad:check' }, r => { void chrome.runtime.lastError; on = !!(r && r.on); if (isTwitch) setSwapMode(); if (styleEl && css !== ((r && r.css) || '')) { styleEl.remove(); styleEl = null; } css = (r && r.css) || ''; apply(); });
     } catch (e) { /* Erweiterung wurde neu geladen */ }
   }
 
@@ -75,6 +75,38 @@
       try { chrome.runtime.sendMessage({ cmd: 'stat:add', key: 'adsSkipped', n: adsSkipped }); } catch (e) {}
       adsSkipped = 0;
     }
+  }
+
+  /* ---------- Twitch: werbefreier Ersatz-Stream (twitch-ads-main.js) ---------- */
+  function setSwapMode() {
+    chrome.storage.sync.get({ twitchSwap: true }, s => {
+      void chrome.runtime.lastError;
+      document.documentElement.setAttribute('data-bu-twitch-ads', on && s && s.twitchSwap !== false ? 'swap' : 'off');
+    });
+  }
+  let swapNote = null, swapActive = false;
+  if (isTwitch) document.addEventListener('bu-twitch-ad', e => {
+    let d; try { d = JSON.parse(e.detail); } catch (err) { return; }
+    if (d.type === 'swap') {
+      if (!swapActive) { try { chrome.runtime.sendMessage({ cmd: 'stat:add', key: 'twitchSwaps', n: 1 }); } catch (err) {} }
+      swapActive = true;
+      showSwapNote('Werbung übersprungen – werbefreier Ersatz-Stream läuft' + (d.res ? ' (' + d.res.split('x')[1] + 'p)' : ''));
+    } else { swapActive = false; if (swapNote) { swapNote.remove(); swapNote = null; } }
+  });
+  function showSwapNote(text) {
+    const v = document.querySelector('.video-player video, [data-a-target="video-player"] video') || document.querySelector('video');
+    const box = v && (v.closest('.video-player__container, .video-player, [data-a-target="video-player"]') || v.parentElement);
+    if (!box) return;
+    if (!swapNote) {
+      swapNote = document.createElement('div');
+      swapNote.style.cssText = 'position:absolute;z-index:3;left:12px;top:12px;padding:6px 10px;border-radius:8px;background:rgba(14,14,16,.85);color:#efeff1;' +
+        'font:600 12px/1.2 Inter,"Segoe UI",Roboto,sans-serif;pointer-events:none;transition:opacity .4s';
+    }
+    if (swapNote.parentElement !== box) box.appendChild(swapNote);
+    swapNote.textContent = text;
+    swapNote.style.opacity = '1';
+    clearTimeout(swapNote._t);
+    swapNote._t = setTimeout(() => { if (swapNote) swapNote.style.opacity = '0'; }, 6000);
   }
 
   /* ---------- Twitch: Werbung ist in den Stream eingebaut -> stumm schalten und abdecken ---------- */
@@ -111,6 +143,6 @@
   check();
   // Schalter im Menü oder Ausnahmeliste geändert -> neu prüfen
   try {
-    chrome.storage.onChanged.addListener((c, area) => { if ((area === 'sync' && c.adblock) || (area === 'local' && c.adAllow)) check(); });
+    chrome.storage.onChanged.addListener((c, area) => { if ((area === 'sync' && (c.adblock || c.twitchSwap)) || (area === 'local' && c.adAllow)) check(); });
   } catch (e) {}
 })();
