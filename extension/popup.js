@@ -395,6 +395,8 @@ async function loadJobs() {
   $('jobsSection').hidden = jobEls.size === 0;
 }
 
+const YT_LOGIN_PERMS = { permissions: ['cookies'], origins: ['https://*.youtube.com/*'] };
+
 function renderJob(job, append) {
   let li = jobEls.get(job.id);
   if (!li) {
@@ -435,6 +437,16 @@ function renderJob(job, append) {
   } else {
     info.textContent = job.message || 'Fehler';
     row.classList.add('err');
+    if (job.needsLogin) {
+      action = ['Mit YouTube-Anmeldung', async () => {
+        // permissions.request braucht den Klick als Nutzergeste -> direkt hier aufrufen
+        // Ist die Erlaubnis neu, startet der Hintergrund den Download selbst neu
+        // (Zustand vom Schalter, damit permissions.request direkt im Klick läuft)
+        if ($('ytLogin') && $('ytLogin').checked) return send({ cmd: 'retryLogin', jobId: job.id });
+        const ok = await chrome.permissions.request(YT_LOGIN_PERMS).catch(() => false);
+        if (ok && $('ytLogin')) $('ytLogin').checked = true;
+      }];
+    }
   }
   row.appendChild(info);
   if (action) {
@@ -478,6 +490,16 @@ function initTools() {
   sync();
   $('showBar').addEventListener('change', () => { BU.saveSettings({ showBar: $('showBar').checked }); sync(); });
   $('allSites').addEventListener('change', () => BU.saveSettings({ allSites: $('allSites').checked }));
+
+  // YouTube-Anmeldung = optionale Berechtigung (Cookies von youtube.com), kein eigener Speicherwert
+  chrome.permissions.contains(YT_LOGIN_PERMS).then(on => { $('ytLogin').checked = on; }).catch(() => {});
+  $('ytLogin').addEventListener('change', async () => {
+    const el = $('ytLogin');
+    const ok = el.checked
+      ? await chrome.permissions.request(YT_LOGIN_PERMS).catch(() => false)
+      : await chrome.permissions.remove(YT_LOGIN_PERMS).catch(() => false);
+    if (!ok) el.checked = !el.checked;
+  });
   $('shortcuts').addEventListener('change', () => BU.saveSettings({ shortcuts: $('shortcuts').checked }));
   for (const k of ['sponsorSkip', 'dislikes', 'hideShorts', 'autoPoints']) {
     $(k).checked = settings[k];

@@ -71,6 +71,7 @@ Volume Booster, Geschwindigkeit, Bild-in-Bild, Stummschalten, Bilder und Bot-Che
 ## Probleme?
 - „Hilfsprogramm fehlt“ → `install.bat` ausführen, Browser neu starten.
 - YouTube-Fehler → im Download-Bereich unten auf ↻ (yt-dlp aktualisieren).
+- „YouTube verlangt einen Bot-Check“ / Altersbeschränkung → am Download auf **Mit YouTube-Anmeldung** klicken (oder in den Einstellungen „YouTube-Anmeldung bei Bot-Check“ einschalten). Dann lädt der Download mit deiner YouTube-Anmeldung aus diesem Browser. Die Cookies gehen nur an das Hilfsprogramm auf deinem PC und werden danach gelöscht.
 - Funktion reagiert nicht auf einer Seite → Seite mit F5 neu laden.
 - Log: `native-host\host.log` · Entfernen: `uninstall.bat` + Erweiterung im Browser entfernen.
 

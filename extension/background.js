@@ -91,7 +91,7 @@ function onHostMessage(msg) {
       updateJob(msg.jobId, { state: 'done', percent: 100, file: msg.file, phase: '' });
       break;
     case 'error':
-      updateJob(msg.jobId, { state: 'error', message: msg.message || 'Unbekannter Fehler' });
+      onJobError(msg);
       break;
     case 'cancelled':
       updateJob(msg.jobId, { state: 'cancelled' });
@@ -114,6 +114,80 @@ function broadcastJob(job) {
   else if (!persistTimer) persistTimer = setTimeout(() => { persistTimer = null; persistJobs(); }, 2000);
 }
 
+/* ---------- YouTube-Anmeldung für Bot-Check / Altersgrenze ----------
+ * Nur wenn YouTube "Sign in to confirm …" meldet: Cookies von youtube.com
+ * (Netscape-Format) einmalig an das lokale Hilfsprogramm geben und neu starten.
+ * Die Cookies verlassen den Rechner nicht, werden nicht gespeichert und nicht
+ * protokolliert. Dafür muss der Nutzer die optionale Berechtigung erteilen. */
+const YT_LOGIN_PERMS = { permissions: ['cookies'], origins: ['https://*.youtube.com/*'] };
+const isYouTube = (url) => { try { return /(^|\.)(youtube\.com|youtu\.be)$/i.test(new URL(url).hostname); } catch (e) { return false; } };
+
+async function hasYtLogin() {
+  try { return await chrome.permissions.contains(YT_LOGIN_PERMS); } catch (e) { return false; }
+}
+
+async function youtubeCookies() {
+  if (!chrome.cookies || !(await hasYtLogin())) return null;
+  const list = await chrome.cookies.getAll({ domain: 'youtube.com' }).catch(() => []);
+  if (!list.length) return null;
+  const clean = (v) => String(v).replace(/[\t\r\n]/g, '');
+  const lines = list.map(c => [
+    c.hostOnly ? c.domain : (c.domain.startsWith('.') ? c.domain : '.' + c.domain),
+    c.hostOnly ? 'FALSE' : 'TRUE',
+    clean(c.path || '/'),
+    c.secure ? 'TRUE' : 'FALSE',
+    c.session || !c.expirationDate ? '0' : String(Math.floor(c.expirationDate)),
+    clean(c.name),
+    clean(c.value)
+  ].join('\t'));
+  return '# Netscape HTTP Cookie File\n' + lines.join('\n') + '\n';
+}
+
+function postJob(job, cookies) {
+  getPort().postMessage(job.live
+    ? { type: 'record', jobId: job.id, url: job.url, format: job.format, quality: job.quality, cookies: cookies || undefined }
+    : { type: 'download', jobId: job.id, url: job.url, format: job.format, quality: job.quality, section: job.section || null, cookies: cookies || undefined });
+}
+
+// Neuer Versuch mit Anmeldung (automatisch oder per Knopf im Popup)
+async function retryWithLogin(id) {
+  const job = jobs.get(id);
+  if (!job) return { ok: false, error: 'Download nicht gefunden.' };
+  if (job.state === 'starting' || job.state === 'running') return { ok: true };
+  const cookies = await youtubeCookies();
+  if (!cookies) {
+    updateJob(id, { state: 'error', needsLogin: true, message: 'Keine YouTube-Anmeldung gefunden – bitte in diesem Browser bei YouTube anmelden.' });
+    return { ok: false };
+  }
+  job.loginTried = true;
+  updateJob(id, { state: 'starting', needsLogin: false, message: '', percent: 0, phase: 'Neuer Versuch mit YouTube-Anmeldung…' });
+  try { postJob(job, cookies); } catch (e) { updateJob(id, { state: 'error', message: MISSING_HOST_MSG }); }
+  return { ok: true };
+}
+
+// Erlaubnis gerade erteilt (Popup kann dabei zugehen) -> wartende Downloads neu starten
+chrome.permissions.onAdded.addListener(async () => {
+  if (!(await hasYtLogin())) return;
+  for (const j of jobs.values()) if (j.needsLogin && j.state === 'error') retryWithLogin(j.id);
+});
+
+async function onJobError(msg) {
+  const job = jobs.get(msg.jobId);
+  const message = msg.message || 'Unbekannter Fehler';
+  if (job) job.state = 'error'; // Lauf ist beendet, auch wenn gleich neu gestartet wird
+  if (msg.login && job && isYouTube(job.url) && !job.loginTried) {
+    if (await hasYtLogin()) {
+      const r = await retryWithLogin(job.id);
+      if (r.ok) return;
+    }
+    return updateJob(msg.jobId, {
+      state: 'error', needsLogin: true,
+      message: message + ' Mit deiner YouTube-Anmeldung aus diesem Browser klappt es meist (im Popup erlauben).'
+    });
+  }
+  updateJob(msg.jobId, { state: 'error', needsLogin: false, message });
+}
+
 async function startDownload({ url, title, format, quality, live, section }, tabId) {
   await restored;
   const id = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -125,9 +199,7 @@ async function startDownload({ url, title, format, quality, live, section }, tab
   jobs.set(id, job);
   broadcastJob(job);
   try {
-    getPort().postMessage(live
-      ? { type: 'record', jobId: id, url, format, quality }
-      : { type: 'download', jobId: id, url, format, quality, section: section || null });
+    postJob(job);
   } catch (e) {
     updateJob(id, { state: 'error', message: MISSING_HOST_MSG });
   }
@@ -690,6 +762,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       case 'version': return { version: chrome.runtime.getManifest().version };
       // Downloader
       case 'download': return { job: await startDownload(msg, tabId) };
+      case 'retryLogin': return await retryWithLogin(msg.jobId);
       case 'cancel':
       case 'stop':
         try { getPort().postMessage({ type: msg.cmd, jobId: msg.jobId }); } catch (e) {}

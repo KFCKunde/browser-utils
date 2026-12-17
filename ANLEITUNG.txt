@@ -40,4 +40,6 @@ Benutzung - Klick aufs Icon, oben 4 Bereiche:
 Probleme?
 - "Hilfsprogramm fehlt": install.bat nochmal ausfuehren, Browser komplett neu starten.
 - YouTube-Fehler: im Downloader unten auf das Pfeil-Kreis-Symbol (yt-dlp aktualisieren).
+- "Bot-Check" oder Altersbeschraenkung bei YouTube: am Download auf "Mit YouTube-Anmeldung" klicken
+  (oder Einstellungen > "YouTube-Anmeldung bei Bot-Check"). Bleibt auf deinem PC.
 - Entfernen: uninstall.bat ausfuehren und Erweiterung im Browser entfernen.

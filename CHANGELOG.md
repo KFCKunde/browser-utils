@@ -1,5 +1,9 @@
 # Änderungen
 
+## 3.10.0
+- Behoben: YouTube-Downloads mit „Sign in to confirm you’re not a bot“ oder Altersbeschränkung. Der Download wird dann mit deiner YouTube-Anmeldung aus dem Browser wiederholt.
+- Dafür einmal erlauben: Knopf „Mit YouTube-Anmeldung“ am fehlgeschlagenen Download oder Schalter „YouTube-Anmeldung bei Bot-Check“ in den Einstellungen. Die Anmeldedaten gehen nur an das Hilfsprogramm auf deinem PC, werden nicht gespeichert und nach dem Download gelöscht.
+
 ## 3.9.0
 - Neu (experimentell): Twitch-Stream-Werbung wird gegen einen werbefreien Ersatz-Stream in gleicher Qualität getauscht. Anonym, ohne Twitch-Anmeldung. Fällt der Tausch aus, wird die Werbung wie bisher stumm geschaltet und verdeckt.
 - Schalter dafür im Werbeblocker: „Twitch: werbefreier Ersatz-Stream“.

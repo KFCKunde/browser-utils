@@ -123,7 +123,10 @@ async function handle(msg) {
       startDownload(msg);
       break;
     case 'record':
-      startRecording(msg).catch(e => send({ type: 'error', jobId: msg.jobId, message: String(e && e.message || e) }));
+      startRecording(msg).catch(e => {
+        const m = String(e && e.message || e);
+        send(Object.assign({ type: 'error', jobId: msg.jobId }, errorInfo(m)));
+      });
       break;
     case 'stop':
       stopRecording(msg.jobId);
@@ -206,7 +209,22 @@ function secLabel(s) {
   return (h ? h + 'h' : '') + (h || m ? m + 'm' : '') + sec + 's';
 }
 
-async function startDownload({ jobId, url, format, quality, section }) {
+// ---------- YouTube-Anmeldung (Cookies aus dem Browser) ----------
+// Die Erweiterung schickt die Cookies nur, wenn YouTube einen Bot-Check / eine
+// Altersprüfung verlangt und der Nutzer das erlaubt hat. Sie landen in einer
+// Temp-Datei, die nur dieser Benutzer lesen kann, und werden danach gelöscht.
+// Sie werden nie protokolliert.
+function cookieFile(cookies) {
+  if (typeof cookies !== 'string' || !cookies.startsWith('# Netscape HTTP Cookie File')) return null;
+  const file = path.join(os.tmpdir(), `bu-ck-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.txt`);
+  fs.writeFileSync(file, cookies, { mode: 0o600 });
+  return file;
+}
+function removeFile(file) {
+  if (file) try { fs.unlinkSync(file); } catch (e) { /* egal */ }
+}
+
+async function startDownload({ jobId, url, format, quality, section, cookies }) {
   if (!YTDLP) {
     return send({ type: 'error', jobId, message: 'yt-dlp.exe nicht gefunden. Bitte install.ps1 ausführen.' });
   }
@@ -246,9 +264,11 @@ async function startDownload({ jobId, url, format, quality, section }) {
   ];
   if (caps.jsRuntimes) args.push('--js-runtimes', `node:${process.execPath}`);
   if (Array.isArray(config.extraArgs)) args.push(...config.extraArgs);
+  const ck = cookieFile(cookies);
+  if (ck) args.push('--cookies', ck);
   args.push('--', url);
 
-  log('Start', jobId, url, format, quality);
+  log('Start', jobId, url, format, quality, ck ? '(mit Anmeldung)' : '');
   const child = spawn(YTDLP, args, {
     windowsHide: true,
     env: Object.assign({}, process.env, { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1', NO_COLOR: '1' })
@@ -300,11 +320,13 @@ async function startDownload({ jobId, url, format, quality, section }) {
 
   child.on('error', e => {
     running.delete(jobId);
+    removeFile(ck);
     send({ type: 'error', jobId, message: 'yt-dlp konnte nicht gestartet werden: ' + e.message });
   });
 
   child.on('close', code => {
     running.delete(jobId);
+    removeFile(ck);
     log('Ende', jobId, 'code', code, file || '', errLines.slice(-5).join(' || '));
     if (job.cancelled) {
       cleanupPartials(job.videoId);
@@ -314,7 +336,7 @@ async function startDownload({ jobId, url, format, quality, section }) {
     } else if (code === 0) {
       send({ type: 'done', jobId, file: null });
     } else {
-      send({ type: 'error', jobId, message: friendlyError(lastError) });
+      send(Object.assign({ type: 'error', jobId }, errorInfo(lastError)));
     }
   });
 }
@@ -324,10 +346,18 @@ function clean(s) {
   return s;
 }
 
+// Fehlertext + Hinweis, ob ein neuer Versuch mit YouTube-Anmeldung helfen kann
+function errorInfo(err) {
+  const login = /Sign in to confirm|age-restricted|inappropriate for some users|confirm your age|members-only|join this channel/i.test(err || '');
+  return { message: friendlyError(err), login };
+}
+
 function friendlyError(err) {
   if (!err) return 'Download fehlgeschlagen (Details in native-host\\host.log).';
   if (/Unsupported URL/i.test(err)) return 'Diese Seite wird nicht unterstützt.';
-  if (/Sign in to confirm|age/i.test(err)) return 'Video erfordert Anmeldung/Altersbestätigung: ' + err;
+  if (/Sign in to confirm you.re not a bot/i.test(err)) return 'YouTube verlangt einen Bot-Check.';
+  if (/Sign in to confirm|age-restricted|inappropriate for some users|confirm your age/i.test(err)) return 'Video hat eine Altersbeschränkung.';
+  if (/members-only|join this channel/i.test(err)) return 'Video nur für Kanalmitglieder.';
   if (/Private video/i.test(err)) return 'Privates Video – kein Zugriff.';
   if (/HTTP Error 403|Requested format is not available|nsig|signature/i.test(err)) {
     return err + ' – Tipp: im Popup „yt-dlp aktualisieren“ klicken.';
@@ -406,7 +436,7 @@ function stamp() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`;
 }
 
-async function startRecording({ jobId, url, format, quality }) {
+async function startRecording({ jobId, url, format, quality, cookies }) {
   if (!YTDLP || !FFMPEG) throw new Error('yt-dlp oder ffmpeg fehlt. Bitte install.bat ausführen.');
   if (!/^https?:\/\//i.test(url || '')) throw new Error('Ungültige Adresse.');
   fs.mkdirSync(config.downloadDir, { recursive: true });
@@ -415,10 +445,17 @@ async function startRecording({ jobId, url, format, quality }) {
 
   const caps = await ytdlpCaps();
   const res = { low: 'res:360', medium: 'res:720', high: 'res' }[quality] || 'res';
-  const info = await ytdlpJson([
-    '-J', '--no-playlist', '--no-warnings', '-f', audioOnly ? 'ba/b' : 'b/bv*+ba', '-S', res,
-    ...(caps.jsRuntimes ? ['--js-runtimes', `node:${process.execPath}`] : []), '--', url
-  ]);
+  const ck = cookieFile(cookies);
+  let info;
+  try {
+    info = await ytdlpJson([
+      '-J', '--no-playlist', '--no-warnings', '-f', audioOnly ? 'ba/b' : 'b/bv*+ba', '-S', res,
+      ...(caps.jsRuntimes ? ['--js-runtimes', `node:${process.execPath}`] : []),
+      ...(ck ? ['--cookies', ck] : []), '--', url
+    ]);
+  } finally {
+    removeFile(ck);
+  }
   const inputs = info.requested_formats && info.requested_formats.length ? info.requested_formats : [info];
   if (!inputs[0].url) throw new Error('Keine Stream-Adresse gefunden – ist der Stream gerade live?');
 

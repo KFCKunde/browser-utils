@@ -1,9 +1,9 @@
 {
   "name": "browser-utils",
-  "version": "3.9.0",
-  "file": "releases/Browser-Utils-3.9.0.zip",
-  "sha256": "31d07c3f7ef89457c94af01ff4fab6c00ab8b19b11273a27f46a1ace7450cdf7",
-  "size": 1440721,
-  "date": "2026-12-16",
-  "notes": "- Neu (experimentell): Twitch-Stream-Werbung wird gegen einen werbefreien Ersatz-Stream in gleicher Qualität getauscht. Anonym, ohne Twitch-Anmeldung. Fällt der Tausch aus, wird die Werbung wie bisher stumm geschaltet und verdeckt.\n- Schalter dafür im Werbeblocker: „Twitch: werbefreier Ersatz-Stream“."
+  "version": "3.10.0",
+  "file": "releases/Browser-Utils-3.10.0.zip",
+  "sha256": "26439c56d877e4d9ebe5e881151c1d96c15059f7b2da93f74bba96f59fc9844c",
+  "size": 1443216,
+  "date": "2026-12-17",
+  "notes": "- Behoben: YouTube-Downloads mit „Sign in to confirm you’re not a bot“ oder Altersbeschränkung. Der Download wird dann mit deiner YouTube-Anmeldung aus dem Browser wiederholt.\n- Dafür einmal erlauben: Knopf „Mit YouTube-Anmeldung“ am fehlgeschlagenen Download oder Schalter „YouTube-Anmeldung bei Bot-Check“ in den Einstellungen. Die Anmeldedaten gehen nur an das Hilfsprogramm auf deinem PC, werden nicht gespeichert und nach dem Download gelöscht."
 }
